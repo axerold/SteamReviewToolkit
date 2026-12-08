@@ -1,0 +1,40 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SteamReviewToolkit.Core", "SteamReviewToolkit.Core\SteamReviewToolkit.Core.csproj", "{BEA613BF-A22B-4EC6-9ACA-1F6ADE892594}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SteamReviewToolkit.Word", "SteamReviewToolkit.Word\SteamReviewToolkit.Word.csproj", "{5C67F82B-9717-4E7B-93AF-0BA87F9964B2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SteamReviewToolkit.AddIn", "SteamReviewToolkit.AddIn\SteamReviewToolkit.AddIn.csproj", "{21136E2D-D4C5-474E-B349-DAE591CA5DE0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SteamReviewToolkit.Tests", "SteamReviewToolkit.Tests\SteamReviewToolkit.Tests.csproj", "{B1FA54AF-5ED1-49E2-9EB7-2B03A9149D18}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BEA613BF-A22B-4EC6-9ACA-1F6ADE892594}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BEA613BF-A22B-4EC6-9ACA-1F6ADE892594}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BEA613BF-A22B-4EC6-9ACA-1F6ADE892594}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BEA613BF-A22B-4EC6-9ACA-1F6ADE892594}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5C67F82B-9717-4E7B-93AF-0BA87F9964B2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5C67F82B-9717-4E7B-93AF-0BA87F9964B2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5C67F82B-9717-4E7B-93AF-0BA87F9964B2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5C67F82B-9717-4E7B-93AF-0BA87F9964B2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{21136E2D-D4C5-474E-B349-DAE591CA5DE0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{21136E2D-D4C5-474E-B349-DAE591CA5DE0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{21136E2D-D4C5-474E-B349-DAE591CA5DE0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{21136E2D-D4C5-474E-B349-DAE591CA5DE0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B1FA54AF-5ED1-49E2-9EB7-2B03A9149D18}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B1FA54AF-5ED1-49E2-9EB7-2B03A9149D18}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B1FA54AF-5ED1-49E2-9EB7-2B03A9149D18}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B1FA54AF-5ED1-49E2-9EB7-2B03A9149D18}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,241 @@
+using System;
+using System.Collections.Generic;
+using SteamReviewToolkit.Core;
+using Interop = Microsoft.Office.Interop.Word;
+
+namespace SteamReviewToolkit.Word
+{
+    public static class WordRangeReader
+    {
+        internal const string SpoilerStyle = "Steam Spoiler";
+        internal const string CodeStyle = "Steam Code";
+        internal const string DividerStyle = "Steam Divider";
+
+        public static IEnumerable<ReviewParagraph> ReadDocument(Interop.Document document) => Read(document, document.Content, false);
+
+        public static IEnumerable<ReviewParagraph> ReadSelection(Interop.Document document, Interop.Range selection) => Read(document, selection, true);
+
+        private static IEnumerable<ReviewParagraph> Read(Interop.Document document, Interop.Range range, bool isSelection)
+        {
+            if (range.Start == range.End)
+                yield break;
+
+            var styles = document.Styles;
+            var heading1 = BuiltIn(styles, Interop.WdBuiltinStyle.wdStyleHeading1).NameLocal;
+            var heading2 = BuiltIn(styles, Interop.WdBuiltinStyle.wdStyleHeading2).NameLocal;
+            var heading3 = BuiltIn(styles, Interop.WdBuiltinStyle.wdStyleHeading3).NameLocal;
+            var quote = BuiltIn(styles, Interop.WdBuiltinStyle.wdStyleQuote).NameLocal;
+            var spoiler = FindStyle(styles, SpoilerStyle);
+            var start = range.Start;
+            var end = range.End;
+            var includesLastMark = false;
+
+            foreach (Interop.Paragraph paragraph in range.Paragraphs)
+            {
+                var paragraphRange = paragraph.Range;
+                if (paragraphRange.Start >= end)
+                    break;
+
+                var from = Math.Max(paragraphRange.Start, start);
+                var to = Math.Max(from, Math.Min(paragraphRange.End - 1, end));
+                var name = ((Interop.Style)(object)paragraph.get_Style()).NameLocal;
+                var list = paragraphRange.ListFormat;
+                var level = 1;
+                var startsList = false;
+                ParagraphKind kind;
+                switch (name)
+                {
+                    case CodeStyle: kind = ParagraphKind.Code; break;
+                    case DividerStyle when to == from: kind = ParagraphKind.Divider; break;
+                    default:
+                        if (name == heading1) kind = ParagraphKind.Heading1;
+                        else if (name == heading2) kind = ParagraphKind.Heading2;
+                        else if (name == heading3) kind = ParagraphKind.Heading3;
+                        else if (name == quote) kind = ParagraphKind.Quote;
+                        else kind = ReadListKind(list, paragraphRange.Start, out level, out startsList);
+                        break;
+                }
+
+                var content = range.Duplicate;
+                content.SetRange(from, to);
+                yield return new ReviewParagraph(ReadRuns(content, spoiler), kind, level, startsList);
+                includesLastMark = end == paragraphRange.End;
+            }
+
+            if (isSelection && includesLastMark)
+                yield return new ReviewParagraph(Array.Empty<TextRun>());
+        }
+
+        private static ParagraphKind ReadListKind(Interop.ListFormat list, int paragraphStart, out int level, out bool startsList)
+        {
+            level = 1;
+            startsList = false;
+            var type = list.ListType;
+            if (type == Interop.WdListType.wdListNoNumbering || type == Interop.WdListType.wdListListNumOnly)
+                return ParagraphKind.Text;
+
+            level = list.ListLevelNumber;
+            startsList = list.List.Range.Start == paragraphStart;
+            if (type == Interop.WdListType.wdListBullet || type == Interop.WdListType.wdListPictureBullet)
+                return ParagraphKind.Bullet;
+
+            var style = list.ListTemplate.ListLevels[level].NumberStyle;
+            if (style == Interop.WdListNumberStyle.wdListNumberStyleBullet)
+                return ParagraphKind.Bullet;
+            if (style == Interop.WdListNumberStyle.wdListNumberStyleNone)
+                return ParagraphKind.Text;
+
+            startsList |= list.ListValue == 1;
+            return ParagraphKind.Number;
+        }
+
+        private static IEnumerable<TextRun> ReadRuns(Interop.Range range, Interop.Style spoilerStyle)
+        {
+            var start = range.Start;
+            var end = range.End;
+            if (start == end)
+                yield break;
+
+            var links = new List<(int Start, int End, string Address)>();
+            var spoilers = new List<(int Start, int End)>();
+            var boundaries = new SortedSet<int> { start, end };
+            foreach (Interop.Hyperlink link in range.Hyperlinks)
+            {
+                if (string.IsNullOrWhiteSpace(link.Address))
+                    continue;
+
+                var linked = link.Range;
+                var from = Math.Max(start, linked.Start);
+                var to = Math.Min(end, linked.End);
+                if (to <= from)
+                    continue;
+
+                var target = link.Address;
+                if (!string.IsNullOrWhiteSpace(link.SubAddress))
+                    target += "#" + link.SubAddress;
+                links.Add((from, to, target));
+                boundaries.Add(from);
+                boundaries.Add(to);
+            }
+
+            if (spoilerStyle != null)
+            {
+                foreach (var span in FindSpoilers(range, spoilerStyle))
+                {
+                    spoilers.Add(span);
+                    boundaries.Add(span.Start);
+                    boundaries.Add(span.End);
+                }
+            }
+
+            var cursor = start;
+            var sample = range.Duplicate;
+            sample.TextRetrievalMode.IncludeFieldCodes = false;
+            foreach (var boundary in boundaries)
+            {
+                if (boundary == cursor)
+                    continue;
+
+                var link = links.Find(span => span.Start <= cursor && cursor < span.End).Address;
+                var isSpoiler = spoilers.Exists(span => span.Start <= cursor && cursor < span.End);
+                foreach (var run in ReadFormattedText(sample, cursor, boundary, link, isSpoiler))
+                    yield return run;
+                cursor = boundary;
+            }
+        }
+
+        private static IEnumerable<TextRun> ReadFormattedText(Interop.Range sample, int from, int to, string link, bool spoiler)
+        {
+            sample.SetRange(from, to);
+            if (!ReadUniformStyle(sample.Font, out var style) && to - from > 1)
+            {
+                // Most paragraphs need one COM font probe. Split only ranges containing mixed formatting.
+                var middle = from + (to - from) / 2;
+                foreach (var run in ReadFormattedText(sample, from, middle, link, spoiler))
+                    yield return run;
+                foreach (var run in ReadFormattedText(sample, middle, to, link, spoiler))
+                    yield return run;
+                yield break;
+            }
+
+            if (spoiler)
+                style |= TextStyle.Spoiler;
+
+            var text = NormalizeText(sample.Text);
+            var lines = text.Split('\n');
+            for (var index = 0; index < lines.Length; index++)
+            {
+                if (index > 0)
+                    yield return new TextRun("\n", style & TextStyle.Spoiler, link);
+                if (lines[index].Length > 0)
+                    yield return new TextRun(lines[index], style, link);
+            }
+        }
+
+        private static string NormalizeText(string text) => (text ?? "").Replace("\r\n", "\n")
+            .Replace('\r', '\n').Replace('\v', '\n').Replace('\f', '\n')
+            .Replace('\u001e', '\u2011').Replace("\u001f", "")
+            .Replace("\a", "").Replace("\u0001", "").Replace("\u0002", "").Replace("\u0005", "").Replace("\u0008", "")
+            .Replace("\u0013", "").Replace("\u0014", "").Replace("\u0015", "");
+
+        private static bool ReadUniformStyle(Interop.Font font, out TextStyle style)
+        {
+            const int wordTrue = -1;
+            const int undefined = (int)Interop.WdConstants.wdUndefined;
+            var bold = font.Bold;
+            var italic = font.Italic;
+            var underline = (int)font.Underline;
+            var strike = font.StrikeThrough;
+            var doubleStrike = font.DoubleStrikeThrough;
+            style = TextStyle.None;
+            if (bold == wordTrue) style |= TextStyle.Bold;
+            if (italic == wordTrue) style |= TextStyle.Italic;
+            if (underline != (int)Interop.WdUnderline.wdUnderlineNone && underline != undefined) style |= TextStyle.Underline;
+            if (strike == wordTrue || doubleStrike == wordTrue) style |= TextStyle.Strikethrough;
+            return bold != undefined && italic != undefined && underline != undefined &&
+                ((style & TextStyle.Strikethrough) != 0 || strike != undefined && doubleStrike != undefined);
+        }
+
+        internal static Interop.Style BuiltIn(Interop.Styles styles, Interop.WdBuiltinStyle id)
+        {
+            object key = id;
+            return styles[ref key];
+        }
+
+        internal static Interop.Style FindStyle(Interop.Styles styles, string name)
+        {
+            object key = name;
+            try { return styles[ref key]; }
+            catch (System.Runtime.InteropServices.COMException exception) when (exception.ErrorCode == unchecked((int)0x800A1735))
+            {
+                return null; // Word error 5941: the style does not exist in this document.
+            }
+        }
+
+        internal static IEnumerable<(int Start, int End)> FindSpoilers(Interop.Range scope, Interop.Style style)
+        {
+            var search = scope.Duplicate;
+            var scopeStart = scope.Start;
+            var scopeEnd = scope.End;
+            // A formatting-only Find can skip a run that fills its entire search range.
+            // Include the paragraph marks as context, then clip the result to the export range.
+            var start = scope.Paragraphs.First.Range.Start;
+            var end = scope.Paragraphs.Last.Range.End;
+            while (start < end)
+            {
+                search.SetRange(start, end);
+                var find = search.Find;
+                find.ClearFormatting();
+                object matchStyle = style;
+                find.set_Style(ref matchStyle);
+                if (!find.Execute(FindText: "", Forward: true, Wrap: Interop.WdFindWrap.wdFindStop, Format: true,
+                    MatchCase: false, MatchWholeWord: false, MatchWildcards: false) || search.End <= start || search.Start >= scopeEnd)
+                    yield break;
+
+                if (search.End > scopeStart)
+                    yield return (Math.Max(scopeStart, search.Start), Math.Min(scopeEnd, search.End));
+                start = search.End;
+            }
+        }
+    }
+}

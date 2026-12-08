@@ -1,0 +1,49 @@
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using SteamReviewToolkit.Word;
+using Office = Microsoft.Office.Core;
+
+namespace SteamReviewToolkit.AddIn
+{
+    [ComVisible(true)]
+    public sealed class SteamRibbon : Office.IRibbonExtensibility
+    {
+        private readonly Action copyBbCode;
+        private readonly Action showCounter;
+        private readonly Action<SteamFormat> applyFormat;
+
+        internal SteamRibbon(Action copyBbCode, Action showCounter, Action<SteamFormat> applyFormat)
+        {
+            this.copyBbCode = copyBbCode;
+            this.showCounter = showCounter;
+            this.applyFormat = applyFormat;
+        }
+
+        public string GetCustomUI(string ribbonId)
+        {
+            if (ribbonId != "Microsoft.Word.Document")
+                return null;
+
+            using (var stream = typeof(SteamRibbon).Assembly.GetManifestResourceStream("SteamReviewToolkit.AddIn.SteamRibbon.xml"))
+            using (var reader = new StreamReader(stream))
+                return reader.ReadToEnd();
+        }
+
+        public void OnCopyBbCode(Office.IRibbonControl control)
+        {
+            copyBbCode();
+        }
+
+        public void OnShowCounter(Office.IRibbonControl control)
+        {
+            showCounter();
+        }
+
+        public void OnFormat(Office.IRibbonControl control)
+        {
+            if (Enum.TryParse<SteamFormat>(control.Tag, out var format))
+                applyFormat(format);
+        }
+    }
+}
