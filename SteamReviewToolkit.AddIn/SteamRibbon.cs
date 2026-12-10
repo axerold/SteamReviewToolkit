@@ -6,18 +6,26 @@ using Office = Microsoft.Office.Core;
 
 namespace SteamReviewToolkit.AddIn
 {
+    internal enum ReviewAreaCommand
+    {
+        Set, GoTo, Clear
+    }
+
     [ComVisible(true)]
     public sealed class SteamRibbon : Office.IRibbonExtensibility
     {
         private readonly Action copyBbCode;
         private readonly Action showCounter;
         private readonly Action<SteamFormat> applyFormat;
+        private readonly Action<ReviewAreaCommand> changeArea;
 
-        internal SteamRibbon(Action copyBbCode, Action showCounter, Action<SteamFormat> applyFormat)
+        internal SteamRibbon(Action copyBbCode, Action showCounter, Action<SteamFormat> applyFormat,
+            Action<ReviewAreaCommand> changeArea)
         {
             this.copyBbCode = copyBbCode;
             this.showCounter = showCounter;
             this.applyFormat = applyFormat;
+            this.changeArea = changeArea;
         }
 
         public string GetCustomUI(string ribbonId)
@@ -44,6 +52,12 @@ namespace SteamReviewToolkit.AddIn
         {
             if (Enum.TryParse<SteamFormat>(control.Tag, out var format))
                 applyFormat(format);
+        }
+
+        public void OnReviewArea(Office.IRibbonControl control)
+        {
+            if (Enum.TryParse<ReviewAreaCommand>(control.Tag, out var command))
+                changeArea(command);
         }
     }
 }

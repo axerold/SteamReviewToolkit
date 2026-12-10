@@ -15,6 +15,8 @@ namespace SteamReviewToolkit.Word
 
         public static IEnumerable<ReviewParagraph> ReadSelection(Interop.Document document, Interop.Range selection) => Read(document, selection, true);
 
+        public static IEnumerable<ReviewParagraph> ReadReviewArea(Interop.Document document, Interop.Range area) => Read(document, area, false);
+
         private static IEnumerable<ReviewParagraph> Read(Interop.Document document, Interop.Range range, bool isSelection)
         {
             if (range.Start == range.End)
@@ -64,7 +66,7 @@ namespace SteamReviewToolkit.Word
 
                 var content = range.Duplicate;
                 content.SetRange(from, to);
-                yield return new ReviewParagraph(ReadRuns(content, spoiler), kind, level, startsList);
+                yield return new ReviewParagraph(ReadRuns(content, spoiler), kind, level, startsList, from);
                 previousWasDivider = kind == ParagraphKind.Divider;
                 appendTrailingBreak = end == paragraphRange.End && !previousWasDivider;
             }

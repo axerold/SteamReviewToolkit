@@ -15,8 +15,15 @@
           <button id="SteamCode" label="Моноширинный текст" keytip="K" tag="Code" onAction="OnFormat" />
         </group>
         <group id="SteamExportGroup" label="Export">
+          <menu id="SteamReviewArea" label="Область обзора" keytip="A">
+            <button id="SteamSetArea" label="Задать по выделенным абзацам" tag="Set" onAction="OnReviewArea"
+                    supertip="Включает в область целиком все выделенные абзацы. Новая область заменяет прежнюю." />
+            <button id="SteamGoToArea" label="Перейти к области" tag="GoTo" onAction="OnReviewArea" />
+            <button id="SteamClearArea" label="Снять область" tag="Clear" onAction="OnReviewArea"
+                    supertip="Убирает границы области и оставляет весь текст в документе." />
+          </menu>
           <button id="SteamCopyBbCode" label="Копировать BBCode" keytip="C" onAction="OnCopyBbCode"
-                  supertip="Копирует выделенный текст или основной текст документа, если выделения нет." />
+                  supertip="Копирует область обзора. Если область не задана, копирует выделение или основной текст документа." />
           <button id="SteamShowCounter" label="Панель предпросмотра" keytip="P" onAction="OnShowCounter" />
         </group>
       </tab>

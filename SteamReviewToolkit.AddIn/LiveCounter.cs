@@ -14,7 +14,9 @@ namespace SteamReviewToolkit.AddIn
     {
         private readonly Interop.Application application;
         private readonly CustomTaskPaneCollection panes;
-        private readonly Func<IEnumerable<ReviewParagraph>> getExportParagraphs;
+        private readonly Func<(string Scope, string ScopeKey, IEnumerable<ReviewParagraph> Paragraphs)> getExportContent;
+        private readonly Action<ReviewSection> goToSection;
+        private readonly Action showHistory;
         private readonly Dictionary<int, CustomTaskPane> byWindow = new Dictionary<int, CustomTaskPane>();
         private readonly Dictionary<int, List<ReviewParagraph>> previewSnapshots = new Dictionary<int, List<ReviewParagraph>>();
         private readonly Timer timer = new Timer { Interval = 75 };
@@ -25,11 +27,15 @@ namespace SteamReviewToolkit.AddIn
         private DateTime nextRefresh;
         private bool windowsChanged = true;
 
-        public LiveCounter(Interop.Application application, CustomTaskPaneCollection panes, Func<IEnumerable<ReviewParagraph>> getExportParagraphs)
+        public LiveCounter(Interop.Application application, CustomTaskPaneCollection panes,
+            Func<(string Scope, string ScopeKey, IEnumerable<ReviewParagraph> Paragraphs)> getExportContent,
+            Action<ReviewSection> goToSection, Action showHistory)
         {
             this.application = application;
             this.panes = panes;
-            this.getExportParagraphs = getExportParagraphs;
+            this.getExportContent = getExportContent;
+            this.goToSection = goToSection;
+            this.showHistory = showHistory;
             application.WindowSelectionChange += OnSelectionChange;
             application.DocumentChange += OnDocumentChange;
             application.WindowActivate += OnWindowActivate;
@@ -50,6 +56,13 @@ namespace SteamReviewToolkit.AddIn
         {
             ResetSnapshot();
             nextRefresh = DateTime.UtcNow.AddMilliseconds(400);
+        }
+
+        public void RefreshScope()
+        {
+            previewSnapshots.Clear();
+            ResetSnapshot();
+            nextRefresh = DateTime.UtcNow;
         }
 
         private void OnSelectionChange(Interop.Selection selection) => RequestRefresh();
@@ -99,10 +112,16 @@ namespace SteamReviewToolkit.AddIn
                 var view = (CounterPane)pane.Control;
                 if (paragraphs == null)
                 {
-                    paragraphs = getExportParagraphs()?.GetEnumerator();
+                    var (scope, _, content) = getExportContent();
+                    view.SetScope(scope);
+                    paragraphs = content?.GetEnumerator();
                     if (paragraphs == null)
                     {
                         view.SetCount(null);
+                        view.SetSections(Array.Empty<ReviewSection>());
+                        var hwnd = application.ActiveWindow.Hwnd;
+                        previewSnapshots.Remove(hwnd);
+                        RenderPreview(hwnd, view);
                         nextRefresh = now.AddSeconds(1);
                         return;
                     }
@@ -128,7 +147,9 @@ namespace SteamReviewToolkit.AddIn
                     if (!paragraphs.MoveNext())
                     {
                         var completed = new List<ReviewParagraph>(snapshot);
-                        view.SetCount(new BbCodeCount(BbCodeWriter.WriteDocument(completed)));
+                        var analysis = ReviewAnalysis.Create(completed);
+                        view.SetCount(new BbCodeCount(analysis.BbCode));
+                        view.SetSections(analysis.Sections);
                         var hwnd = application.ActiveWindow.Hwnd;
                         previewSnapshots[hwnd] = completed;
                         RenderPreview(hwnd, view);
@@ -147,7 +168,8 @@ namespace SteamReviewToolkit.AddIn
                 else
                 {
                     var paragraph = paragraphs.Current;
-                    snapshot.Add(new ReviewParagraph(paragraphRuns, paragraph.Kind, paragraph.ListLevel, paragraph.StartsList));
+                    snapshot.Add(new ReviewParagraph(paragraphRuns, paragraph.Kind, paragraph.ListLevel,
+                        paragraph.StartsList, paragraph.SourceStart));
                     runs.Dispose();
                     runs = null;
                 }
@@ -175,7 +197,7 @@ namespace SteamReviewToolkit.AddIn
         {
             if (!byWindow.TryGetValue(window.Hwnd, out var pane))
             {
-                pane = panes.Add(new CounterPane(), "Steam Review Toolkit", window);
+                pane = panes.Add(new CounterPane(goToSection, showHistory), "Steam Review Toolkit", window);
                 pane.DockPosition = Office.MsoCTPDockPosition.msoCTPDockPositionRight;
                 pane.Width = 420;
                 pane.Visible = true;
@@ -205,9 +227,11 @@ namespace SteamReviewToolkit.AddIn
 
         private void RenderPreview(int hwnd, CounterPane view)
         {
-            if (!view.PreviewVisible || !previewSnapshots.TryGetValue(hwnd, out var data))
+            if (!view.PreviewVisible)
                 return;
 
+            IEnumerable<ReviewParagraph> data = previewSnapshots.TryGetValue(hwnd, out var cached)
+                ? (IEnumerable<ReviewParagraph>)cached : Array.Empty<ReviewParagraph>();
             view.SetPreviewHtml(HtmlPreviewWriter.WriteDocument(data, view.SelectedPreviewStyle));
         }
 

@@ -70,14 +70,17 @@ namespace SteamReviewToolkit.Core
             return result.ToString();
         }
 
-        public static string WriteDocument(IEnumerable<ReviewParagraph> paragraphs)
+        public static string WriteDocument(IEnumerable<ReviewParagraph> paragraphs) => WriteDocument(paragraphs, null);
+
+        internal static string WriteDocument(IEnumerable<ReviewParagraph> paragraphs, Action<ReviewParagraph, int> recordLength)
         {
             if (paragraphs == null)
                 throw new ArgumentNullException(nameof(paragraphs));
 
             var result = new StringBuilder();
             var lists = new List<(ParagraphKind Kind, int Level)>();
-            var previousWasParagraph = false;
+            ReviewParagraph previous = null;
+            var paragraphStart = 0;
             string openBlock = null;
 
             foreach (var paragraph in paragraphs)
@@ -98,9 +101,13 @@ namespace SteamReviewToolkit.Core
                         CloseLists(result, lists, level - 1);
                 }
 
-                if (previousWasParagraph)
+                // Closing tags belong to the paragraph before this boundary. The separator belongs to the next one.
+                if (previous != null)
+                    recordLength?.Invoke(previous, result.Length - paragraphStart);
+                paragraphStart = result.Length;
+                if (previous != null)
                     result.Append('\n');
-                previousWasParagraph = true;
+                previous = paragraph;
 
                 if (block != null && openBlock != block)
                     result.Append('[').Append(block).Append(']');
@@ -143,6 +150,8 @@ namespace SteamReviewToolkit.Core
             if (openBlock != null)
                 CloseTag(result, openBlock);
             CloseLists(result, lists, 0);
+            if (previous != null)
+                recordLength?.Invoke(previous, result.Length - paragraphStart);
             return result.ToString();
         }
 
