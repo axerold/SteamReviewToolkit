@@ -43,7 +43,7 @@ namespace SteamReviewToolkit.AddIn
 
         protected override Office.IRibbonExtensibility CreateRibbonExtensibilityObject()
         {
-            return new SteamRibbon(CopyBbCode, () => counter?.Show(), ApplyFormat, ChangeReviewArea);
+            return new SteamRibbon(CopyBbCode, () => counter?.Show(), ApplyFormat, ChangeReviewArea, ImportReview);
         }
 
         private void ApplyFormat(SteamFormat format)
@@ -82,6 +82,95 @@ namespace SteamReviewToolkit.AddIn
             catch (ExternalException)
             {
                 ShowMessage("Не удалось скопировать BBCode. Повторите попытку.");
+            }
+        }
+
+        private void ImportReview(bool clean)
+        {
+            try
+            {
+                if (Application.Documents.Count == 0)
+                {
+                    ShowMessage("Откройте документ Word.");
+                    return;
+                }
+
+                var document = Application.ActiveDocument;
+                if (document.ReadOnly || document.ProtectionType != Interop.WdProtectionType.wdNoProtection)
+                {
+                    ShowMessage("Откройте документ для редактирования.");
+                    return;
+                }
+
+                var selection = Application.Selection;
+                if (selection.Type != Interop.WdSelectionType.wdSelectionIP &&
+                    selection.Type != Interop.WdSelectionType.wdSelectionNormal)
+                {
+                    ShowMessage("Выберите один непрерывный фрагмент основного текста.");
+                    return;
+                }
+
+                var range = selection.Range;
+                if (clean)
+                {
+                    var area = WordReviewArea.Resolve(document, out var configured);
+                    if (configured && area == null)
+                    {
+                        ShowMessage("Область обзора недоступна. Задайте её заново.");
+                        return;
+                    }
+                    if (range.Start == range.End)
+                        range = area;
+                    else if (area != null && (range.StoryType != area.StoryType ||
+                        range.Start < area.Start || range.End > area.End))
+                    {
+                        ShowMessage("Выделите текст внутри области обзора или снимите выделение, чтобы очистить всю область.");
+                        return;
+                    }
+                    if (range == null || range.Start == range.End)
+                    {
+                        ShowMessage("Выделите текст обзора для очистки.");
+                        return;
+                    }
+                }
+
+                if (range.StoryType != Interop.WdStoryType.wdMainTextStory)
+                {
+                    ShowMessage("Выберите место в основном тексте документа.");
+                    return;
+                }
+                if (range.End == document.Content.End && range.End > range.Start)
+                    range.End--;
+
+                var source = clean ? range.Text : Clipboard.GetText(TextDataFormat.UnicodeText);
+                if (string.IsNullOrWhiteSpace(source))
+                {
+                    ShowMessage(clean ? "В выбранном фрагменте нет текста." : "В буфере обмена нет текста.");
+                    return;
+                }
+                var parsed = BbCodeReader.Read(source);
+                if (clean && parsed.Edits.Count > 0 && source.Length != range.End - range.Start)
+                {
+                    ShowMessage("Фрагмент содержит поля Word. Очистите абзацы с BBCode отдельно.");
+                    return;
+                }
+
+                if (clean)
+                    WordReviewImporter.Clean(Application, range, parsed);
+                else
+                    WordReviewImporter.Insert(Application, range, parsed);
+                counter?.RefreshScope();
+
+                if (parsed.HasUnconvertedTags)
+                    ShowMessage("Неизвестные, неподдерживаемые и незакрытые теги сохранены как текст.");
+            }
+            catch (InvalidOperationException error)
+            {
+                ShowMessage(error.Message);
+            }
+            catch (ExternalException)
+            {
+                ShowMessage("Word не смог обработать этот фрагмент. Проверьте выделение и повторите попытку.");
             }
         }
 

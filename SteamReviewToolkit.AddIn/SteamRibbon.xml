@@ -14,6 +14,12 @@
           <button id="SteamDivider" label="Разделитель" keytip="D" tag="Divider" onAction="OnFormat" />
           <button id="SteamCode" label="Моноширинный текст" keytip="K" tag="Code" onAction="OnFormat" />
         </group>
+        <group id="SteamImportGroup" label="Импорт">
+          <button id="SteamImportBbCode" label="Вставить BBCode из буфера" keytip="V" onAction="OnImportBbCode"
+                  supertip="Вставляет отформатированный текст в позицию курсора или заменяет им выделение." />
+          <button id="SteamCleanReview" label="Очистить обзор" keytip="X" onAction="OnCleanReview"
+                  supertip="Преобразует теги Steam и приводит ручные шрифты, цвета и отступы к стилям Word в выделении или области обзора." />
+        </group>
         <group id="SteamExportGroup" label="Export">
           <menu id="SteamReviewArea" label="Область обзора" keytip="A">
             <button id="SteamSetArea" label="Задать по выделенным абзацам" tag="Set" onAction="OnReviewArea"

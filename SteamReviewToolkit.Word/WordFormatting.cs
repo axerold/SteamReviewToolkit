@@ -72,7 +72,7 @@ namespace SteamReviewToolkit.Word
                 paragraph.set_Style(ref target);
         }
 
-        private static Interop.Style GetCodeStyle(Interop.Styles styles)
+        internal static Interop.Style GetCodeStyle(Interop.Styles styles)
         {
             var style = WordRangeReader.FindStyle(styles, WordRangeReader.CodeStyle);
             if (style != null)
@@ -101,13 +101,7 @@ namespace SteamReviewToolkit.Word
             if (parts.Count == 0)
                 return;
 
-            var styles = document.Styles;
-            var spoiler = WordRangeReader.FindStyle(styles, WordRangeReader.SpoilerStyle);
-            if (spoiler == null)
-            {
-                spoiler = styles.Add(WordRangeReader.SpoilerStyle, Interop.WdStyleType.wdStyleTypeCharacter);
-                spoiler.Font.Shading.BackgroundPatternColor = Interop.WdColor.wdColorGray20;
-            }
+            var spoiler = GetSpoilerStyle(document.Styles);
 
             var remove = true;
             foreach (var part in parts)
@@ -126,7 +120,18 @@ namespace SteamReviewToolkit.Word
                 SetSpoilerStyle(part, spoiler, remove);
         }
 
-        private static void SetSpoilerStyle(Interop.Range part, Interop.Style spoiler, bool remove)
+        internal static Interop.Style GetSpoilerStyle(Interop.Styles styles)
+        {
+            var style = WordRangeReader.FindStyle(styles, WordRangeReader.SpoilerStyle);
+            if (style != null)
+                return style;
+
+            style = styles.Add(WordRangeReader.SpoilerStyle, Interop.WdStyleType.wdStyleTypeCharacter);
+            style.Font.Shading.BackgroundPatternColor = Interop.WdColor.wdColorGray20;
+            return style;
+        }
+
+        internal static void SetSpoilerStyle(Interop.Range part, Interop.Style spoiler, bool remove)
         {
             // Applying a character style can replace mixed inline formatting across the range.
             var formats = new List<(Interop.Range Range, Interop.Font Font)>();
@@ -183,6 +188,14 @@ namespace SteamReviewToolkit.Word
             if (needsContinuation)
                 caret.Paragraphs.First.set_Style(ref normal);
 
+            object target = GetDividerStyle(styles);
+            content.SetRange(dividerStart, dividerStart);
+            content.Paragraphs.First.set_Style(ref target);
+            caret.Select();
+        }
+
+        internal static Interop.Style GetDividerStyle(Interop.Styles styles)
+        {
             var style = WordRangeReader.FindStyle(styles, WordRangeReader.DividerStyle);
             if (style == null)
                 style = styles.Add(WordRangeReader.DividerStyle, Interop.WdStyleType.wdStyleTypeParagraph);
@@ -193,12 +206,9 @@ namespace SteamReviewToolkit.Word
             format.LineSpacingRule = Interop.WdLineSpacing.wdLineSpaceExactly;
             format.LineSpacing = 6;
             format.Borders[Interop.WdBorderType.wdBorderBottom].LineStyle = Interop.WdLineStyle.wdLineStyleSingle;
+            object normal = WordRangeReader.BuiltIn(styles, Interop.WdBuiltinStyle.wdStyleNormal);
             style.set_NextParagraphStyle(ref normal);
-
-            object target = style;
-            content.SetRange(dividerStart, dividerStart);
-            content.Paragraphs.First.set_Style(ref target);
-            caret.Select();
+            return style;
         }
     }
 }

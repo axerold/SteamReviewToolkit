@@ -107,8 +107,34 @@ namespace SteamReviewToolkit.Word
 
             var links = new List<(int Start, int End, string Address)>();
             var spoilers = new List<(int Start, int End)>();
+            var fieldCodes = new List<(int Start, int End)>();
             var boundaries = new SortedSet<int> { start, end };
-            foreach (Interop.Hyperlink link in range.Hyperlinks)
+            var hyperlinks = range.Hyperlinks;
+            if (hyperlinks.Count > 0)
+            {
+                // Splitting a hyperlink at formatting boundaries can expose its instruction as Word text.
+                foreach (Interop.Field field in range.Paragraphs.First.Range.Fields)
+                {
+                    if (field.Type != Interop.WdFieldType.wdFieldHyperlink)
+                        continue;
+                    var result = field.Result;
+                    AddHiddenFieldSpan(field.Code.Start - 1, result.Start);
+                    AddHiddenFieldSpan(result.End, result.End + 1);
+                }
+            }
+
+            void AddHiddenFieldSpan(int from, int to)
+            {
+                from = Math.Max(start, from);
+                to = Math.Min(end, to);
+                if (from >= to)
+                    return;
+                fieldCodes.Add((from, to));
+                boundaries.Add(from);
+                boundaries.Add(to);
+            }
+
+            foreach (Interop.Hyperlink link in hyperlinks)
             {
                 if (string.IsNullOrWhiteSpace(link.Address))
                     continue;
@@ -144,6 +170,11 @@ namespace SteamReviewToolkit.Word
             {
                 if (boundary == cursor)
                     continue;
+                if (fieldCodes.Exists(span => span.Start <= cursor && cursor < span.End))
+                {
+                    cursor = boundary;
+                    continue;
+                }
 
                 var link = links.Find(span => span.Start <= cursor && cursor < span.End).Address;
                 var isSpoiler = spoilers.Exists(span => span.Start <= cursor && cursor < span.End);
