@@ -28,7 +28,8 @@ namespace SteamReviewToolkit.Word
             var spoiler = FindStyle(styles, SpoilerStyle);
             var start = range.Start;
             var end = range.End;
-            var includesLastMark = false;
+            var appendTrailingBreak = false;
+            var previousWasDivider = false;
 
             foreach (Interop.Paragraph paragraph in range.Paragraphs)
             {
@@ -39,6 +40,11 @@ namespace SteamReviewToolkit.Word
                 var from = Math.Max(paragraphRange.Start, start);
                 var to = Math.Max(from, Math.Min(paragraphRange.End - 1, end));
                 var name = ((Interop.Style)(object)paragraph.get_Style()).NameLocal;
+                // The empty paragraph after a final divider is where Word leaves the cursor.
+                if (previousWasDivider && paragraphRange.End == end && paragraphRange.Text == "\r" &&
+                    name != DividerStyle)
+                    break;
+
                 var list = paragraphRange.ListFormat;
                 var level = 1;
                 var startsList = false;
@@ -59,10 +65,11 @@ namespace SteamReviewToolkit.Word
                 var content = range.Duplicate;
                 content.SetRange(from, to);
                 yield return new ReviewParagraph(ReadRuns(content, spoiler), kind, level, startsList);
-                includesLastMark = end == paragraphRange.End;
+                previousWasDivider = kind == ParagraphKind.Divider;
+                appendTrailingBreak = end == paragraphRange.End && !previousWasDivider;
             }
 
-            if (isSelection && includesLastMark)
+            if (isSelection && appendTrailingBreak)
                 yield return new ReviewParagraph(Array.Empty<TextRun>());
         }
 
@@ -214,27 +221,30 @@ namespace SteamReviewToolkit.Word
 
         internal static IEnumerable<(int Start, int End)> FindSpoilers(Interop.Range scope, Interop.Style style)
         {
-            var search = scope.Duplicate;
-            var scopeStart = scope.Start;
-            var scopeEnd = scope.End;
-            // A formatting-only Find can skip a run that fills its entire search range.
-            // Include the paragraph marks as context, then clip the result to the export range.
-            var start = scope.Paragraphs.First.Range.Start;
-            var end = scope.Paragraphs.Last.Range.End;
+            var sample = scope.Duplicate;
+            var styleName = style.NameLocal;
+            foreach (var span in ReadCharacterFormattingRanges(scope))
+            {
+                sample.SetRange(span.Start, span.Start + 1);
+                var characterStyle = (Interop.Style)(object)sample.get_Style();
+                if (characterStyle.NameLocal == styleName)
+                    yield return span;
+            }
+        }
+
+        internal static IEnumerable<(int Start, int End)> ReadCharacterFormattingRanges(Interop.Range scope)
+        {
+            var sample = scope.Duplicate;
+            var start = scope.Start;
+            var end = scope.End;
             while (start < end)
             {
-                search.SetRange(start, end);
-                var find = search.Find;
-                find.ClearFormatting();
-                object matchStyle = style;
-                find.set_Style(ref matchStyle);
-                if (!find.Execute(FindText: "", Forward: true, Wrap: Interop.WdFindWrap.wdFindStop, Format: true,
-                    MatchCase: false, MatchWholeWord: false, MatchWildcards: false) || search.End <= start || search.Start >= scopeEnd)
-                    yield break;
-
-                if (search.End > scopeStart)
-                    yield return (Math.Max(scopeStart, search.Start), Math.Min(scopeEnd, search.End));
-                start = search.End;
+                // A formatting-only Find can miss matches. Walk Word's character formatting runs.
+                sample.SetRange(start, start);
+                sample.EndOf(Interop.WdUnits.wdCharacterFormatting, Interop.WdMovementType.wdExtend);
+                var next = Math.Min(end, Math.Max(start + 1, sample.End));
+                yield return (start, next);
+                start = next;
             }
         }
     }

@@ -6,29 +6,21 @@ namespace SteamReviewToolkit.Word
 {
     public enum SteamFormat
     {
-        Heading1, Heading2, Heading3, Bold, Italic, Underline, Strikethrough,
-        Quote, Spoiler, Hyperlink, BulletList, NumberedList, Divider, Code
+        Heading1, Heading2, Heading3, Quote, Spoiler, Divider, Code
     }
 
     public static class WordFormatting
     {
         public static void Apply(Interop.Application word, SteamFormat format)
         {
-            var selection = word.Selection;
-            var range = selection.Range;
+            var range = word.Selection.Range;
             var document = word.ActiveDocument;
-
-            if (format == SteamFormat.Hyperlink)
-            {
-                word.Dialogs[Interop.WdWordDialog.wdDialogInsertHyperlink].Show();
-                return;
-            }
 
             var undo = word.UndoRecord;
             undo.StartCustomRecord("Steam: " + format);
             try
             {
-                ApplyFormat(document, selection, range, format);
+                ApplyFormat(document, range, format);
             }
             finally
             {
@@ -36,28 +28,10 @@ namespace SteamReviewToolkit.Word
             }
         }
 
-        private static void ApplyFormat(Interop.Document document, Interop.Selection selection, Interop.Range range, SteamFormat format)
+        private static void ApplyFormat(Interop.Document document, Interop.Range range, SteamFormat format)
         {
             switch (format)
             {
-                case SteamFormat.Bold:
-                    selection.Font.Bold = selection.Font.Bold == -1 ? 0 : -1;
-                    break;
-                case SteamFormat.Italic:
-                    selection.Font.Italic = selection.Font.Italic == -1 ? 0 : -1;
-                    break;
-                case SteamFormat.Underline:
-                    var underline = selection.Font.Underline;
-                    selection.Font.Underline = underline == Interop.WdUnderline.wdUnderlineNone ||
-                        (int)underline == (int)Interop.WdConstants.wdUndefined
-                        ? Interop.WdUnderline.wdUnderlineSingle : Interop.WdUnderline.wdUnderlineNone;
-                    break;
-                case SteamFormat.Strikethrough:
-                    var strike = selection.Font;
-                    var hadStrike = strike.StrikeThrough == -1 || strike.DoubleStrikeThrough == -1;
-                    strike.DoubleStrikeThrough = 0;
-                    strike.StrikeThrough = hadStrike ? 0 : -1;
-                    break;
                 case SteamFormat.Heading1:
                     ToggleParagraphStyle(document, range, WordRangeReader.BuiltIn(document.Styles, Interop.WdBuiltinStyle.wdStyleHeading1));
                     break;
@@ -75,12 +49,6 @@ namespace SteamReviewToolkit.Word
                     break;
                 case SteamFormat.Spoiler:
                     ToggleSpoiler(document, range);
-                    break;
-                case SteamFormat.BulletList:
-                    range.ListFormat.ApplyBulletDefault();
-                    break;
-                case SteamFormat.NumberedList:
-                    range.ListFormat.ApplyNumberDefault();
                     break;
                 case SteamFormat.Divider:
                     ToggleDivider(document, range);
@@ -154,39 +122,83 @@ namespace SteamReviewToolkit.Word
                 remove &= coveredEnd == part.End;
             }
 
-            object target = remove ? (object)Interop.WdBuiltinStyle.wdStyleDefaultParagraphFont : spoiler;
             foreach (var part in parts)
-                part.set_Style(ref target);
+                SetSpoilerStyle(part, spoiler, remove);
+        }
+
+        private static void SetSpoilerStyle(Interop.Range part, Interop.Style spoiler, bool remove)
+        {
+            // Applying a character style can replace mixed inline formatting across the range.
+            var formats = new List<(Interop.Range Range, Interop.Font Font)>();
+            var spoilerColor = spoiler.Font.Shading.BackgroundPatternColor;
+            const Interop.WdColor automatic = Interop.WdColor.wdColorAutomatic;
+            foreach (var span in WordRangeReader.ReadCharacterFormattingRanges(part))
+            {
+                var run = part.Duplicate;
+                run.SetRange(span.Start, span.End);
+                var font = run.Font.Duplicate;
+                var background = font.Shading.BackgroundPatternColor;
+                if (remove && background == spoilerColor)
+                    font.Shading.BackgroundPatternColor = automatic;
+                else if (!remove && background == automatic)
+                    font.Shading.BackgroundPatternColor = spoilerColor;
+                formats.Add((run, font));
+            }
+
+            object target = remove ? (object)Interop.WdBuiltinStyle.wdStyleDefaultParagraphFont : spoiler;
+            part.set_Style(ref target);
+            foreach (var format in formats)
+                format.Range.Font = format.Font;
         }
 
         private static void ToggleDivider(Interop.Document document, Interop.Range range)
         {
             var paragraph = range.Paragraphs.Last;
             var content = paragraph.Range;
-            object target;
+            var styles = document.Styles;
+            object normal = WordRangeReader.BuiltIn(styles, Interop.WdBuiltinStyle.wdStyleNormal);
             if (((Interop.Style)(object)paragraph.get_Style()).NameLocal == WordRangeReader.DividerStyle)
             {
-                target = WordRangeReader.BuiltIn(document.Styles, Interop.WdBuiltinStyle.wdStyleNormal);
-                paragraph.set_Style(ref target);
+                paragraph.set_Style(ref normal);
                 return;
             }
 
+            var dividerStart = content.Start;
             if (content.Text.TrimEnd('\r', '\a').Length > 0)
             {
-                var next = content.End;
+                dividerStart = content.End;
                 content.InsertParagraphAfter();
-                paragraph = document.Range(next, next).Paragraphs[1];
             }
 
-            var style = WordRangeReader.FindStyle(document.Styles, WordRangeReader.DividerStyle);
+            content.SetRange(dividerStart, dividerStart);
+            paragraph = content.Paragraphs.First;
+            var continuationStart = paragraph.Range.End;
+            var needsContinuation = paragraph.Next() == null;
+            if (needsContinuation)
+                paragraph.Range.InsertParagraphAfter();
+
+            // InsertParagraphAfter expands Word's range. Rebind both paragraphs at their saved positions.
+            var caret = content.Duplicate;
+            caret.SetRange(continuationStart, continuationStart);
+            if (needsContinuation)
+                caret.Paragraphs.First.set_Style(ref normal);
+
+            var style = WordRangeReader.FindStyle(styles, WordRangeReader.DividerStyle);
             if (style == null)
-            {
-                style = document.Styles.Add(WordRangeReader.DividerStyle, Interop.WdStyleType.wdStyleTypeParagraph);
-                style.ParagraphFormat.Borders[Interop.WdBorderType.wdBorderBottom].LineStyle = Interop.WdLineStyle.wdLineStyleSingle;
-            }
+                style = styles.Add(WordRangeReader.DividerStyle, Interop.WdStyleType.wdStyleTypeParagraph);
 
-            target = style;
-            paragraph.set_Style(ref target);
+            var format = style.ParagraphFormat;
+            format.SpaceBefore = 0;
+            format.SpaceAfter = 3;
+            format.LineSpacingRule = Interop.WdLineSpacing.wdLineSpaceExactly;
+            format.LineSpacing = 6;
+            format.Borders[Interop.WdBorderType.wdBorderBottom].LineStyle = Interop.WdLineStyle.wdLineStyleSingle;
+            style.set_NextParagraphStyle(ref normal);
+
+            object target = style;
+            content.SetRange(dividerStart, dividerStart);
+            content.Paragraphs.First.set_Style(ref target);
+            caret.Select();
         }
     }
 }

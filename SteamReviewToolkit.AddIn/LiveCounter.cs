@@ -16,6 +16,7 @@ namespace SteamReviewToolkit.AddIn
         private readonly CustomTaskPaneCollection panes;
         private readonly Func<IEnumerable<ReviewParagraph>> getExportParagraphs;
         private readonly Dictionary<int, CustomTaskPane> byWindow = new Dictionary<int, CustomTaskPane>();
+        private readonly Dictionary<int, List<ReviewParagraph>> previewSnapshots = new Dictionary<int, List<ReviewParagraph>>();
         private readonly Timer timer = new Timer { Interval = 75 };
         private readonly List<ReviewParagraph> snapshot = new List<ReviewParagraph>();
         private IEnumerator<ReviewParagraph> paragraphs;
@@ -126,7 +127,11 @@ namespace SteamReviewToolkit.AddIn
                 {
                     if (!paragraphs.MoveNext())
                     {
-                        view.SetCount(new BbCodeCount(BbCodeWriter.WriteDocument(snapshot)));
+                        var completed = new List<ReviewParagraph>(snapshot);
+                        view.SetCount(new BbCodeCount(BbCodeWriter.WriteDocument(completed)));
+                        var hwnd = application.ActiveWindow.Hwnd;
+                        previewSnapshots[hwnd] = completed;
+                        RenderPreview(hwnd, view);
                         ResetSnapshot();
                         // Formatting can change without a Word document or selection event.
                         nextRefresh = DateTime.UtcNow.AddSeconds(1);
@@ -170,10 +175,11 @@ namespace SteamReviewToolkit.AddIn
         {
             if (!byWindow.TryGetValue(window.Hwnd, out var pane))
             {
-                pane = panes.Add(new CounterPane(), "Steam BBCode", window);
+                pane = panes.Add(new CounterPane(), "Steam Review Toolkit", window);
                 pane.DockPosition = Office.MsoCTPDockPosition.msoCTPDockPositionRight;
-                pane.Width = 190;
+                pane.Width = 420;
                 pane.Visible = true;
+                ((CounterPane)pane.Control).PreviewOptionsChanged += (_, __) => RenderPreview(window.Hwnd, (CounterPane)pane.Control);
                 byWindow.Add(window.Hwnd, pane);
             }
 
@@ -193,7 +199,16 @@ namespace SteamReviewToolkit.AddIn
 
                 panes.Remove(byWindow[handle]);
                 byWindow.Remove(handle);
+                previewSnapshots.Remove(handle);
             }
+        }
+
+        private void RenderPreview(int hwnd, CounterPane view)
+        {
+            if (!view.PreviewVisible || !previewSnapshots.TryGetValue(hwnd, out var data))
+                return;
+
+            view.SetPreviewHtml(HtmlPreviewWriter.WriteDocument(data, view.SelectedPreviewStyle));
         }
 
         public void Dispose()

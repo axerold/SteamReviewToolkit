@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -11,6 +12,7 @@ namespace SteamReviewToolkit.AddIn
     public sealed partial class ThisAddIn
     {
         private LiveCounter counter;
+        private CopyShortcutHook copyShortcut;
 
         private void InternalStartup()
         {
@@ -18,9 +20,24 @@ namespace SteamReviewToolkit.AddIn
             Shutdown += (_, __) => StopCounter();
         }
 
-        private void StartCounter() => counter = new LiveCounter(Application, CustomTaskPanes, () => GetExportParagraphs(false));
+        private void StartCounter()
+        {
+            counter = new LiveCounter(Application, CustomTaskPanes, () => GetExportParagraphs(false));
+            try
+            {
+                copyShortcut = new CopyShortcutHook(CopyBbCode);
+            }
+            catch (InvalidOperationException)
+            {
+                // Ribbon KeyTips remain available if this Word thread cannot install its shortcut hook.
+            }
+        }
 
-        private void StopCounter() => counter?.Dispose();
+        private void StopCounter()
+        {
+            copyShortcut?.Dispose();
+            counter?.Dispose();
+        }
 
         protected override Office.IRibbonExtensibility CreateRibbonExtensibilityObject()
         {

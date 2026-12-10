@@ -2,31 +2,22 @@
 <customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
   <ribbon>
     <tabs>
-      <tab id="SteamTab" label="Steam">
+      <tab id="SteamTab" label="Steam" keytip="S">
         <group id="SteamHeadings" label="Headings">
-          <button id="SteamHeading1" label="H1" tag="Heading1" onAction="OnFormat" />
-          <button id="SteamHeading2" label="H2" tag="Heading2" onAction="OnFormat" />
-          <button id="SteamHeading3" label="H3" tag="Heading3" onAction="OnFormat" />
-        </group>
-        <group id="SteamTextFormatting" label="Text Formatting">
-          <button id="SteamBold" label="Жирный" tag="Bold" onAction="OnFormat" />
-          <button id="SteamItalic" label="Курсив" tag="Italic" onAction="OnFormat" />
-          <button id="SteamUnderline" label="Подчёркивание" tag="Underline" onAction="OnFormat" />
-          <button id="SteamStrike" label="Зачёркивание" tag="Strikethrough" onAction="OnFormat" />
+          <button id="SteamHeading1" label="H1" keytip="1" tag="Heading1" onAction="OnFormat" />
+          <button id="SteamHeading2" label="H2" keytip="2" tag="Heading2" onAction="OnFormat" />
+          <button id="SteamHeading3" label="H3" keytip="3" tag="Heading3" onAction="OnFormat" />
         </group>
         <group id="SteamElements" label="Steam Elements">
-          <button id="SteamQuote" label="Цитата" tag="Quote" onAction="OnFormat" />
-          <button id="SteamSpoiler" label="Спойлер" tag="Spoiler" onAction="OnFormat" />
-          <button id="SteamLink" label="Гиперссылка" tag="Hyperlink" onAction="OnFormat" />
-          <button id="SteamBullets" label="Маркированный список" tag="BulletList" onAction="OnFormat" />
-          <button id="SteamNumbers" label="Нумерованный список" tag="NumberedList" onAction="OnFormat" />
-          <button id="SteamDivider" label="Разделитель" tag="Divider" onAction="OnFormat" />
-          <button id="SteamCode" label="Моноширинный текст" tag="Code" onAction="OnFormat" />
+          <button id="SteamQuote" label="Цитата" keytip="Q" tag="Quote" onAction="OnFormat" />
+          <button id="SteamSpoiler" label="Спойлер" keytip="S" tag="Spoiler" onAction="OnFormat" />
+          <button id="SteamDivider" label="Разделитель" keytip="D" tag="Divider" onAction="OnFormat" />
+          <button id="SteamCode" label="Моноширинный текст" keytip="K" tag="Code" onAction="OnFormat" />
         </group>
         <group id="SteamExportGroup" label="Export">
-          <button id="SteamCopyBbCode" label="Копировать BBCode" onAction="OnCopyBbCode"
+          <button id="SteamCopyBbCode" label="Копировать BBCode" keytip="C" onAction="OnCopyBbCode"
                   supertip="Копирует выделенный текст или основной текст документа, если выделения нет." />
-          <button id="SteamShowCounter" label="Показать счётчик" onAction="OnShowCounter" />
+          <button id="SteamShowCounter" label="Панель предпросмотра" keytip="P" onAction="OnShowCounter" />
         </group>
       </tab>
     </tabs>
