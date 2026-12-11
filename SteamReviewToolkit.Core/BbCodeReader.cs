@@ -9,11 +9,12 @@ namespace SteamReviewToolkit.Core
     public sealed class BbCodeImport
     {
         internal BbCodeImport(string text, IReadOnlyList<ReviewParagraph> paragraphs,
-            IReadOnlyList<(int Start, int End, string Text)> edits, bool hasUnconvertedTags)
+            IReadOnlyList<(int Start, int End, string Text)> edits, bool hasConvertedTags, bool hasUnconvertedTags)
         {
             Text = text;
             Paragraphs = paragraphs;
             Edits = edits;
+            HasConvertedTags = hasConvertedTags;
             HasUnconvertedTags = hasUnconvertedTags;
         }
 
@@ -21,6 +22,7 @@ namespace SteamReviewToolkit.Core
         public string Text { get; }
         public IReadOnlyList<ReviewParagraph> Paragraphs { get; }
         public IReadOnlyList<(int Start, int End, string Text)> Edits { get; }
+        public bool HasConvertedTags { get; }
         public bool HasUnconvertedTags { get; }
     }
 
@@ -43,7 +45,7 @@ namespace SteamReviewToolkit.Core
                 builder.Apply(token);
             }
             builder.AppendUntil(source.Length, null);
-            return builder.Finish(tokens.Any(token => !token.Convert && !token.Literal));
+            return builder.Finish(tokens.Any(token => token.Convert), tokens.Any(token => !token.Convert && !token.Literal));
         }
 
         private static List<Token> PairTags(string source)
@@ -329,11 +331,11 @@ namespace SteamReviewToolkit.Core
 
             private int ListDepth() => blocks.Count(open => open.Name == "list" || open.Name == "olist");
 
-            public BbCodeImport Finish(bool hasUnconvertedTags)
+            public BbCodeImport Finish(bool hasConvertedTags, bool hasUnconvertedTags)
             {
                 FinishParagraph(-1, separator >= 0 && !skipLineBreak);
                 var result = text.ToString();
-                return new BbCodeImport(result, paragraphs, MakeEdits(result), hasUnconvertedTags);
+                return new BbCodeImport(result, paragraphs, MakeEdits(result), hasConvertedTags, hasUnconvertedTags);
             }
 
             private IReadOnlyList<(int Start, int End, string Text)> MakeEdits(string result)

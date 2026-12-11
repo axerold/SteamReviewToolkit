@@ -95,7 +95,7 @@ namespace SteamReviewToolkit.Core
         private static void WriteRuns(StringBuilder html, IEnumerable<TextRun> runs)
         {
             var spoilerOpen = false;
-            foreach (var run in runs)
+            foreach (var run in WordFilter.MaskForPreview(runs))
             {
                 var isSpoiler = (run.Style & TextStyle.Spoiler) != 0;
                 if (isSpoiler != spoilerOpen)

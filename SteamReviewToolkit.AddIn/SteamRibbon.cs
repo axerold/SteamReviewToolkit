@@ -1,5 +1,8 @@
 using System;
 using System.IO;
+using System.Drawing;
+
+
 using System.Runtime.InteropServices;
 using SteamReviewToolkit.Word;
 using Office = Microsoft.Office.Core;
@@ -19,15 +22,22 @@ namespace SteamReviewToolkit.AddIn
         private readonly Action<SteamFormat> applyFormat;
         private readonly Action<ReviewAreaCommand> changeArea;
         private readonly Action<bool> importReview;
+        private readonly Action showSymbols;
+        private readonly Action showTypography;
+        private readonly Action showWordFilter;
 
         internal SteamRibbon(Action copyBbCode, Action showCounter, Action<SteamFormat> applyFormat,
-            Action<ReviewAreaCommand> changeArea, Action<bool> importReview)
+            Action<ReviewAreaCommand> changeArea, Action<bool> importReview, Action showSymbols, Action showTypography,
+            Action showWordFilter)
         {
             this.copyBbCode = copyBbCode;
             this.showCounter = showCounter;
             this.applyFormat = applyFormat;
             this.changeArea = changeArea;
             this.importReview = importReview;
+            this.showSymbols = showSymbols;
+            this.showTypography = showTypography;
+            this.showWordFilter = showWordFilter;
         }
 
         public string GetCustomUI(string ribbonId)
@@ -65,5 +75,24 @@ namespace SteamReviewToolkit.AddIn
         public void OnImportBbCode(Office.IRibbonControl control) => importReview(false);
 
         public void OnCleanReview(Office.IRibbonControl control) => importReview(true);
+
+        public void OnShowSymbols(Office.IRibbonControl control) => showSymbols();
+
+        public void OnShowTypography(Office.IRibbonControl control) => showTypography();
+
+        public void OnShowWordFilter(Office.IRibbonControl control) => showWordFilter();
+
+        public object LoadImage(string imageId)
+        {
+            var assembly = typeof(SteamRibbon).Assembly;
+            using (var stream = assembly.GetManifestResourceStream("SteamReviewToolkit.AddIn.RibbonIcons." + imageId + ".png"))
+            {
+                if (stream == null)
+                    return null;
+
+                using (var bitmap = new Bitmap(stream))
+                    return new Bitmap(bitmap);
+            }
+        }
     }
 }

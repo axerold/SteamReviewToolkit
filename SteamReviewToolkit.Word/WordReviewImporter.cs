@@ -14,7 +14,8 @@ namespace SteamReviewToolkit.Word
 
         public static void Clean(Interop.Application word, Interop.Range target, BbCodeImport import)
         {
-            Write(word, target, import, true);
+            if (import.HasConvertedTags)
+                Write(word, target, import, true);
         }
 
         private static void Write(Interop.Application word, Interop.Range target, BbCodeImport import, bool clean)
@@ -25,8 +26,7 @@ namespace SteamReviewToolkit.Word
             var document = word.ActiveDocument;
             var start = target.Start;
             var originalEnd = target.End;
-            var hasMarkupChanges = !clean || import.Edits.Count > 0;
-            var block = hasMarkupChanges && import.Paragraphs.Any(paragraph => paragraph.Kind != ParagraphKind.Text);
+            var block = import.Paragraphs.Any(paragraph => paragraph.Kind != ParagraphKind.Text);
             var lastText = document.Range(Math.Max(start, originalEnd - 1), Math.Max(start, originalEnd - 1));
             var firstParagraph = target.Paragraphs.First.Range;
             var lastParagraph = lastText.Paragraphs.First.Range;
@@ -42,12 +42,6 @@ namespace SteamReviewToolkit.Word
             undo.StartCustomRecord(clean ? "Steam: очистить BBCode" : "Steam: импортировать BBCode");
             try
             {
-                if (!hasMarkupChanges)
-                {
-                    NormalizeStyles(document, start, originalEnd, () => changed = true);
-                    return;
-                }
-
                 if (clean)
                 {
                     foreach (var edit in import.Edits.Reverse())
@@ -76,9 +70,7 @@ namespace SteamReviewToolkit.Word
                     end++;
                 }
 
-                if (clean)
-                    NormalizeStyles(document, start, end, () => changed = true);
-                else if (start != end)
+                if (!clean && start != end)
                     document.Range(start, end).Font.Reset();
 
                 var starts = FormatParagraphs(document, import, start, clean, block);
@@ -104,70 +96,6 @@ namespace SteamReviewToolkit.Word
             {
                 if (recordOpen)
                     undo.EndCustomRecord();
-            }
-        }
-
-        private static void NormalizeStyles(Interop.Document document, int start, int end, Action markChanged)
-        {
-            var target = document.Range(start, end);
-            foreach (Interop.Paragraph paragraph in target.Paragraphs)
-            {
-                var paragraphRange = paragraph.Range;
-                var from = Math.Max(start, paragraphRange.Start);
-                var to = Math.Min(end, paragraphRange.End - 1);
-                if (paragraphRange.Start < end && !HasText(document, paragraphRange.Start, from) &&
-                    !HasText(document, to, paragraphRange.End - 1) &&
-                    paragraphRange.ListFormat.ListType == Interop.WdListType.wdListNoNumbering)
-                {
-                    paragraphRange.ParagraphFormat.Reset();
-                    markChanged();
-                }
-
-                if (from >= to)
-                    continue;
-
-                var range = document.Range(from, to);
-                // A reset can remove character styles and change the adjacent formatting runs.
-                var formats = WordRangeReader.ReadCharacterFormattingRanges(range).Select(span =>
-                {
-                    var run = document.Range(span.Start, span.End);
-                    var font = run.Font;
-                    var style = (Interop.Style)(object)document.Range(span.Start, span.Start + 1).get_Style();
-                    return new
-                    {
-                        Run = run,
-                        Style = style.Type == Interop.WdStyleType.wdStyleTypeCharacter ? style : null,
-                        font.Bold, font.Italic, font.Underline, font.StrikeThrough, font.DoubleStrikeThrough,
-                        font.Subscript, font.Superscript, font.Hidden
-                    };
-                }).ToArray();
-
-                foreach (var format in formats)
-                {
-                    var font = format.Run.Font;
-                    font.Reset();
-                    markChanged();
-
-                    if (format.Style != null &&
-                        ((Interop.Style)(object)format.Run.get_Style()).NameLocal != format.Style.NameLocal)
-                    {
-                        object style = format.Style;
-                        format.Run.set_Style(ref style);
-                        font = format.Run.Font;
-                    }
-
-                    const int undefined = (int)Interop.WdConstants.wdUndefined;
-                    if (format.Bold != undefined && font.Bold != format.Bold) font.Bold = format.Bold;
-                    if (format.Italic != undefined && font.Italic != format.Italic) font.Italic = format.Italic;
-                    if ((int)format.Underline != undefined && font.Underline != format.Underline) font.Underline = format.Underline;
-                    if (format.StrikeThrough != undefined && font.StrikeThrough != format.StrikeThrough)
-                        font.StrikeThrough = format.StrikeThrough;
-                    if (format.DoubleStrikeThrough != undefined && font.DoubleStrikeThrough != format.DoubleStrikeThrough)
-                        font.DoubleStrikeThrough = format.DoubleStrikeThrough;
-                    if (format.Subscript != undefined && font.Subscript != format.Subscript) font.Subscript = format.Subscript;
-                    if (format.Superscript != undefined && font.Superscript != format.Superscript) font.Superscript = format.Superscript;
-                    if (format.Hidden != undefined && font.Hidden != format.Hidden) font.Hidden = format.Hidden;
-                }
             }
         }
 

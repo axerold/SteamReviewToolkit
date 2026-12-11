@@ -1,36 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui" loadImage="LoadImage">
   <ribbon>
     <tabs>
       <tab id="SteamTab" label="Steam" keytip="S">
-        <group id="SteamHeadings" label="Headings">
-          <button id="SteamHeading1" label="H1" keytip="1" tag="Heading1" onAction="OnFormat" />
-          <button id="SteamHeading2" label="H2" keytip="2" tag="Heading2" onAction="OnFormat" />
-          <button id="SteamHeading3" label="H3" keytip="3" tag="Heading3" onAction="OnFormat" />
+        <group id="SteamHeadings" label="Заголовки" autoScale="true">
+          <button id="SteamHeading1" keytip="1" tag="Heading1" onAction="OnFormat" size="large" showLabel="false" screentip="Заголовок H1" image="heading-1" />
+          <button id="SteamHeading2" keytip="2" tag="Heading2" onAction="OnFormat" size="large" showLabel="false" screentip="Заголовок H2" image="heading-2" />
+          <button id="SteamHeading3" keytip="3" tag="Heading3" onAction="OnFormat" size="large" showLabel="false" screentip="Заголовок H3" image="heading-3" />
         </group>
-        <group id="SteamElements" label="Steam Elements">
-          <button id="SteamQuote" label="Цитата" keytip="Q" tag="Quote" onAction="OnFormat" />
-          <button id="SteamSpoiler" label="Спойлер" keytip="S" tag="Spoiler" onAction="OnFormat" />
-          <button id="SteamDivider" label="Разделитель" keytip="D" tag="Divider" onAction="OnFormat" />
-          <button id="SteamCode" label="Моноширинный текст" keytip="K" tag="Code" onAction="OnFormat" />
+        <group id="SteamElements" label="Элементы Steam" autoScale="true">
+          <button id="SteamQuote" label="Цитата" keytip="Q" tag="Quote" onAction="OnFormat" size="large" image="message-square-text" />
+          <button id="SteamSpoiler" label="Спойлер" keytip="S" tag="Spoiler" onAction="OnFormat" size="large" image="eye-off" />
+          <button id="SteamDivider" label="Разделитель" keytip="D" tag="Divider" onAction="OnFormat" size="large" image="separator-horizontal" />
+          <button id="SteamCode" label="Код" keytip="K" tag="Code" onAction="OnFormat" size="large" image="code" />
         </group>
-        <group id="SteamImportGroup" label="Импорт">
-          <button id="SteamImportBbCode" label="Вставить BBCode из буфера" keytip="V" onAction="OnImportBbCode"
-                  supertip="Вставляет отформатированный текст в позицию курсора или заменяет им выделение." />
-          <button id="SteamCleanReview" label="Очистить обзор" keytip="X" onAction="OnCleanReview"
-                  supertip="Преобразует теги Steam и приводит ручные шрифты, цвета и отступы к стилям Word в выделении или области обзора." />
+        <group id="SteamImportGroup" label="Импорт" autoScale="true">
+          <button id="SteamImportBbCode" label="Вставить BBCode" keytip="V" onAction="OnImportBbCode" supertip="Вставляет отформатированный текст в позицию курсора или заменяет им выделение." size="large" image="clipboard-paste" />
+          <button id="SteamCleanReview" label="Убрать теги" keytip="X" onAction="OnCleanReview" supertip="Преобразует теги Steam в оформление Word. Шрифты, цвета и отступы остального текста сохраняются." size="large" image="eraser" />
         </group>
-        <group id="SteamExportGroup" label="Export">
-          <menu id="SteamReviewArea" label="Область обзора" keytip="A">
-            <button id="SteamSetArea" label="Задать по выделенным абзацам" tag="Set" onAction="OnReviewArea"
-                    supertip="Включает в область целиком все выделенные абзацы. Новая область заменяет прежнюю." />
-            <button id="SteamGoToArea" label="Перейти к области" tag="GoTo" onAction="OnReviewArea" />
-            <button id="SteamClearArea" label="Снять область" tag="Clear" onAction="OnReviewArea"
-                    supertip="Убирает границы области и оставляет весь текст в документе." />
+        <group id="SteamWritingTools" label="Редактирование" autoScale="true">
+          <button id="SteamSymbols" label="Символы" keytip="Y" size="large" onAction="OnShowSymbols" supertip="Откройте галерею с недавними символами, эмодзи, техническими знаками, каомодзи и поиском." image="shapes" />
+          <button id="SteamTypography" label="Типографика" keytip="T" onAction="OnShowTypography" supertip="Настройте правила для тире, кавычек и пробелов и просмотрите замены перед применением." size="large" image="spell-check" />
+          <button id="SteamWordFilter" label="Вордфильтр" keytip="W" onAction="OnShowWordFilter" supertip="Проверьте обзор по локальному русскому словарю и замените одну букву звёздочкой или латинской буквой." size="large" image="asterisk" />
+        </group>
+        <group id="SteamExportGroup" label="Экспорт" autoScale="true">
+          <menu id="SteamReviewArea" label="Область обзора" keytip="A" size="large" image="crop">
+            <button id="SteamSetArea" label="Задать по выделенным абзацам" tag="Set" onAction="OnReviewArea" supertip="Включает в область целиком все выделенные абзацы. Новая область заменяет прежнюю." image="brackets" />
+            <button id="SteamGoToArea" label="Перейти к области" tag="GoTo" onAction="OnReviewArea" image="locate-fixed" />
+            <button id="SteamClearArea" label="Снять область" tag="Clear" onAction="OnReviewArea" supertip="Убирает границы области и оставляет весь текст в документе." image="unlink" />
           </menu>
-          <button id="SteamCopyBbCode" label="Копировать BBCode" keytip="C" onAction="OnCopyBbCode"
-                  supertip="Копирует область обзора. Если область не задана, копирует выделение или основной текст документа." />
-          <button id="SteamShowCounter" label="Панель предпросмотра" keytip="P" onAction="OnShowCounter" />
+          <button id="SteamCopyBbCode" label="Копировать BBCode" keytip="C" onAction="OnCopyBbCode" supertip="Копирует область обзора. Если область не задана, копирует выделение или основной текст документа." size="large" image="copy" />
+          <button id="SteamShowCounter" label="Предпросмотр" keytip="P" onAction="OnShowCounter" size="large" image="panel-right" />
         </group>
       </tab>
     </tabs>

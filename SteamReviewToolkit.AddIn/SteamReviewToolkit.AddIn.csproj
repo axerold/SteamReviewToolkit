@@ -79,6 +79,11 @@
     <Compile Include="CounterPane.cs" />
     <Compile Include="SectionTree.cs" />
     <Compile Include="HistoryDialog.cs" />
+    <Compile Include="SymbolLibraryDialog.cs" />
+    <Compile Include="TypographyDialog.cs" />
+    <Compile Include="TextEditsDialog.cs" />
+    <Compile Include="WordFilterDialog.cs" />
+    <Compile Include="WritingToolSettings.cs" />
     <Compile Include="ReviewHistoryStore.cs" />
     <Compile Include="CopyShortcutHook.cs" />
     <Compile Include="LiveCounter.cs" />
@@ -90,6 +95,8 @@
       <DependentUpon>ThisAddIn.cs</DependentUpon>
     </None>
     <EmbeddedResource Include="SteamRibbon.xml" />
+    <EmbeddedResource Include="RibbonIcons\*.png" />
+    <None Include="RibbonIcons\LICENSE.txt" />
   </ItemGroup>
 
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

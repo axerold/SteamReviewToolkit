@@ -15,7 +15,17 @@ public sealed class BbCodeReaderTests
         Assert.Equal("Обзор\rОткрыто тайна.", import.Text);
         Assert.Equal(ParagraphKind.Heading1, import.Paragraphs[0].Kind);
         Assert.Equal(TextStyle.Spoiler | TextStyle.Bold, import.Paragraphs[1].Runs.ElementAt(1).Style);
+        Assert.True(import.HasConvertedTags);
         Assert.False(import.HasUnconvertedTags);
+    }
+
+    [Theory]
+    [InlineData("First\nSecond")]
+    [InlineData("First\r\n[unknown]Second[/unknown]")]
+    [InlineData("[b]Unclosed")]
+    public void DoesNotReportConvertibleTagsForPlainTextOrUnsupportedMarkup(string text)
+    {
+        Assert.False(BbCodeReader.Read(text).HasConvertedTags);
     }
 
     [Fact]
