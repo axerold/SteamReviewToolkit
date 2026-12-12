@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace SteamReviewToolkit.Core
@@ -71,6 +72,22 @@ namespace SteamReviewToolkit.Core
         }
 
         public static string WriteDocument(IEnumerable<ReviewParagraph> paragraphs) => WriteDocument(paragraphs, null);
+
+        public static (int Paragraph, string Tag)? FindLiteralTag(IReadOnlyList<ReviewParagraph> paragraphs)
+        {
+            for (var index = 0; index < paragraphs.Count; index++)
+            {
+                var paragraph = paragraphs[index];
+                if (paragraph.Kind == ParagraphKind.Divider)
+                    continue;
+
+                var text = string.Concat(paragraph.Runs.Select(run => run.Text));
+                var tag = BbCodeReader.FindLiteralTag(text, paragraph.Kind == ParagraphKind.Code);
+                if (tag != null)
+                    return (index + 1, tag);
+            }
+            return null;
+        }
 
         internal static string WriteDocument(IEnumerable<ReviewParagraph> paragraphs, Action<ReviewParagraph, int> recordLength)
         {

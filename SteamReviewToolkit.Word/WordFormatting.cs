@@ -11,6 +11,9 @@ namespace SteamReviewToolkit.Word
 
     public static class WordFormatting
     {
+        private const string ParagraphStyleMarker = "SteamReviewStyle";
+        internal const string SpoilerVariantPrefix = "Steam Spoiler - ";
+
         public static void Apply(Interop.Application word, SteamFormat format)
         {
             var range = word.Selection.Range;
@@ -67,9 +70,42 @@ namespace SteamReviewToolkit.Word
                 allHaveStyle &= ((Interop.Style)(object)paragraph.get_Style()).NameLocal == name;
             }
 
-            object target = allHaveStyle ? WordRangeReader.BuiltIn(document.Styles, Interop.WdBuiltinStyle.wdStyleNormal) : style;
+            var originalStyles = new Dictionary<int, Interop.Bookmark>();
+            foreach (Interop.Bookmark bookmark in document.Bookmarks)
+            {
+                if (bookmark.Name.StartsWith(ParagraphStyleMarker, StringComparison.Ordinal) &&
+                    bookmark.Range.StoryType == range.StoryType)
+                    originalStyles[bookmark.Range.Paragraphs.First.Range.Start] = bookmark;
+            }
+
             foreach (var paragraph in paragraphs)
-                paragraph.set_Style(ref target);
+            {
+                var mark = paragraph.Range;
+                originalStyles.TryGetValue(mark.Start, out var bookmark);
+                if (allHaveStyle)
+                {
+                    object original = bookmark == null ? null : bookmark.Name;
+                    object target = original == null ? null :
+                        WordRangeReader.FindStyle(document.Styles, document.Variables[ref original].Value);
+                    target = target ?? WordRangeReader.BuiltIn(document.Styles, Interop.WdBuiltinStyle.wdStyleNormal);
+                    paragraph.set_Style(ref target);
+                    bookmark?.Delete();
+                    continue;
+                }
+
+                var current = (Interop.Style)(object)paragraph.get_Style();
+                if (bookmark == null && current.NameLocal != name)
+                {
+                    var key = ParagraphStyleMarker + Guid.NewGuid().ToString("N").Substring(0, 24);
+                    object originalName = current.NameLocal;
+                    document.Variables.Add(key, ref originalName);
+                    mark.Collapse(Interop.WdCollapseDirection.wdCollapseStart);
+                    object location = mark;
+                    document.Bookmarks.Add(key, ref location);
+                }
+                object selected = style;
+                paragraph.set_Style(ref selected);
+            }
         }
 
         internal static Interop.Style GetCodeStyle(Interop.Styles styles)
@@ -107,7 +143,7 @@ namespace SteamReviewToolkit.Word
             foreach (var part in parts)
             {
                 var coveredEnd = part.Start;
-                foreach (var span in WordRangeReader.FindSpoilers(part, spoiler))
+                foreach (var span in WordRangeReader.FindSpoilers(part))
                 {
                     if (span.Start > coveredEnd)
                         break;
@@ -134,26 +170,54 @@ namespace SteamReviewToolkit.Word
         internal static void SetSpoilerStyle(Interop.Range part, Interop.Style spoiler, bool remove)
         {
             // Applying a character style can replace mixed inline formatting across the range.
-            var formats = new List<(Interop.Range Range, Interop.Font Font)>();
+            var formats = new List<(Interop.Range Range, Interop.Font Font, object Style)>();
             var spoilerColor = spoiler.Font.Shading.BackgroundPatternColor;
             const Interop.WdColor automatic = Interop.WdColor.wdColorAutomatic;
             foreach (var span in WordRangeReader.ReadCharacterFormattingRanges(part))
             {
                 var run = part.Duplicate;
                 run.SetRange(span.Start, span.End);
+                var sample = run.Duplicate;
+                sample.End = sample.Start + 1;
+                var current = (Interop.Style)(object)sample.get_Style();
+                var isSpoiler = WordRangeReader.IsSpoilerStyle(current.NameLocal);
+                if (isSpoiler != remove)
+                    continue;
+
+                object target = spoiler;
+                if (remove)
+                    target = current.NameLocal == spoiler.NameLocal
+                        ? (object)Interop.WdBuiltinStyle.wdStyleDefaultParagraphFont : current.get_BaseStyle();
+                else if (current.Type == Interop.WdStyleType.wdStyleTypeCharacter &&
+                    current.NameLocal != WordRangeReader.BuiltIn(part.Document.Styles, Interop.WdBuiltinStyle.wdStyleDefaultParagraphFont).NameLocal)
+                {
+                    var styles = part.Document.Styles;
+                    var variantName = SpoilerVariantPrefix + current.NameLocal;
+                    var variant = WordRangeReader.FindStyle(styles, variantName);
+                    if (variant == null)
+                    {
+                        variant = styles.Add(variantName, Interop.WdStyleType.wdStyleTypeCharacter);
+                        object parent = current;
+                        variant.set_BaseStyle(ref parent);
+                    }
+                    target = variant;
+                }
+
                 var font = run.Font.Duplicate;
                 var background = font.Shading.BackgroundPatternColor;
                 if (remove && background == spoilerColor)
                     font.Shading.BackgroundPatternColor = automatic;
                 else if (!remove && background == automatic)
                     font.Shading.BackgroundPatternColor = spoilerColor;
-                formats.Add((run, font));
+                formats.Add((run, font, target));
             }
 
-            object target = remove ? (object)Interop.WdBuiltinStyle.wdStyleDefaultParagraphFont : spoiler;
-            part.set_Style(ref target);
             foreach (var format in formats)
+            {
+                var target = format.Style;
+                format.Range.set_Style(ref target);
                 format.Range.Font = format.Font;
+            }
         }
 
         private static void ToggleDivider(Interop.Document document, Interop.Range range)

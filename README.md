@@ -70,6 +70,8 @@ Microsoft Word add-in for writing and formatting Steam reviews
 
 Если MSBuild сообщает, что `Microsoft.NET.Sdk` не найден, установите `MSBuildSDKsPath` для текущего сеанса на папку `Sdks` установленного .NET SDK.
 
+Сборка MSI и полного офлайн-установщика описана в [инструкции по установщику](Installer/README.md).
+
 ## Тесты конвертации
 
 Для запуска тестов достаточно .NET SDK 8.

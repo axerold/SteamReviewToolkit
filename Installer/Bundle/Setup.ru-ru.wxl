@@ -1,0 +1,66 @@
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="ru-ru" Language="1049">
+  <String Id="Caption" Value="Установка [WixBundleName]" />
+  <String Id="Title" Value="[WixBundleName]" />
+  <String Id="CheckingForUpdatesLabel" Value="Проверка обновлений" />
+  <String Id="UpdateButton" Value="Обновить до [WixStdBAUpdateAvailable]" />
+  <String Id="InstallHeader" Value="Установка надстройки Word" />
+  <String Id="InstallMessage" Value="Сохраните документы и закройте Microsoft Word. Мастер установит надстройку и недостающие компоненты Microsoft." />
+  <String Id="InstallMessageOptions" Value="Мастер установит надстройку и недостающие компоненты Microsoft." />
+  <String Id="InstallVersion" Value="Версия [WixBundleVersion]" />
+  <String Id="ConfirmCancelMessage" Value="Прервать работу мастера?" />
+  <String Id="ExecuteUpgradeRelatedBundleMessage" Value="Предыдущая версия" />
+  <String Id="HelpHeader" Value="Параметры запуска" />
+  <String Id="HelpText" Value="/install — установка (по умолчанию)&#xA;/repair — восстановление&#xA;/uninstall — удаление&#xA;/layout [папка] — подготовка локальной копии пакетов&#xA;/passive — только ход выполнения&#xA;/quiet — без окон&#xA;/norestart — без автоматической перезагрузки&#xA;/log файл — путь к журналу (по умолчанию в %TEMP%)" />
+  <String Id="HelpCloseButton" Value="Закрыть" />
+  <String Id="InstallLicenseLinkText" Value="Условия использования" />
+  <String Id="InstallAcceptCheckbox" Value="Принимаю условия" />
+  <String Id="InstallOptionsButton" Value="Параметры" />
+  <String Id="InstallInstallButton" Value="Установить" />
+  <String Id="InstallCancelButton" Value="Отмена" />
+  <String Id="OptionsHeader" Value="Параметры установки" />
+  <String Id="OptionsLocationLabel" Value="Папка установки" />
+  <String Id="OptionsBrowseButton" Value="Обзор" />
+  <String Id="OptionsOkButton" Value="ОК" />
+  <String Id="OptionsCancelButton" Value="Отмена" />
+  <String Id="ProgressHeader" Value="Установка компонентов" />
+  <String Id="ProgressLabel" Value="Компонент" />
+  <String Id="OverallProgressPackageText" Value="Подготовка…" />
+  <String Id="ProgressCancelButton" Value="Отмена" />
+  <String Id="ModifyHeader" Value="Обслуживание надстройки" />
+  <String Id="ModifyRepairButton" Value="Исправить" />
+  <String Id="ModifyUninstallButton" Value="Удалить" />
+  <String Id="ModifyCancelButton" Value="Закрыть" />
+  <String Id="SuccessHeader" Value="Готово" />
+  <String Id="SuccessCacheHeader" Value="Пакеты подготовлены" />
+  <String Id="SuccessInstallHeader" Value="Надстройка установлена" />
+  <String Id="SuccessLayoutHeader" Value="Локальная копия готова" />
+  <String Id="SuccessModifyHeader" Value="Изменения сохранены" />
+  <String Id="SuccessRepairHeader" Value="Надстройка восстановлена" />
+  <String Id="SuccessUninstallHeader" Value="Надстройка удалена" />
+  <String Id="SuccessUnsafeUninstallHeader" Value="Надстройка удалена" />
+  <String Id="SuccessLaunchButton" Value="Запустить" />
+  <String Id="SuccessRestartText" Value="Перезагрузите компьютер перед запуском Word." />
+  <String Id="SuccessUninstallRestartText" Value="Перезагрузите компьютер, чтобы завершить удаление." />
+  <String Id="SuccessRestartButton" Value="Перезапуск" />
+  <String Id="SuccessCloseButton" Value="Закрыть" />
+  <String Id="FailureHeader" Value="Работа мастера прервана" />
+  <String Id="FailureCacheHeader" Value="Не удалось подготовить пакеты" />
+  <String Id="FailureInstallHeader" Value="Не удалось завершить установку" />
+  <String Id="FailureLayoutHeader" Value="Не удалось создать копию" />
+  <String Id="FailureModifyHeader" Value="Не удалось сохранить изменения" />
+  <String Id="FailureRepairHeader" Value="Не удалось восстановить надстройку" />
+  <String Id="FailureUninstallHeader" Value="Не удалось удалить надстройку" />
+  <String Id="FailureUnsafeUninstallHeader" Value="Не удалось удалить надстройку" />
+  <String Id="FailureHyperlinkLogText" Value="Подробности содержатся в &lt;a href=&quot;#&quot;&gt;журнале установки&lt;/a&gt;." />
+  <String Id="FailureRestartText" Value="Перезагрузите компьютер, чтобы отменить незавершённые изменения." />
+  <String Id="FailureRestartButton" Value="Перезапуск" />
+  <String Id="FailureCloseButton" Value="Закрыть" />
+  <String Id="FilesInUseTitle" Value="Файлы заняты" />
+  <String Id="FilesInUseLabel" Value="Закройте перечисленные приложения, чтобы продолжить." />
+  <String Id="FilesInUseNetfxCloseRadioButton" Value="Закрыть приложения" />
+  <String Id="FilesInUseCloseRadioButton" Value="Закрыть и перезапустить приложения" />
+  <String Id="FilesInUseDontCloseRadioButton" Value="Перезагрузить компьютер позже" />
+  <String Id="FilesInUseRetryButton" Value="Повторить" />
+  <String Id="FilesInUseIgnoreButton" Value="Пропустить" />
+  <String Id="FilesInUseExitButton" Value="Выход" />
+</WixLocalization>

@@ -25,6 +25,7 @@ namespace SteamReviewToolkit.AddIn
         private IEnumerator<TextRun> runs;
         private List<TextRun> paragraphRuns;
         private DateTime nextRefresh;
+        private int idleRefreshSeconds = 1;
         private bool windowsChanged = true;
 
         public LiveCounter(Interop.Application application, CustomTaskPaneCollection panes,
@@ -54,12 +55,14 @@ namespace SteamReviewToolkit.AddIn
 
         public void RequestRefresh()
         {
+            idleRefreshSeconds = 1;
             ResetSnapshot();
             nextRefresh = DateTime.UtcNow.AddMilliseconds(400);
         }
 
         public void RefreshScope()
         {
+            idleRefreshSeconds = 1;
             previewSnapshots.Clear();
             ResetSnapshot();
             nextRefresh = DateTime.UtcNow;
@@ -82,6 +85,7 @@ namespace SteamReviewToolkit.AddIn
 
         private void OnDocumentChange()
         {
+            idleRefreshSeconds = 1;
             ResetSnapshot();
             windowsChanged = true;
             nextRefresh = DateTime.UtcNow;
@@ -146,16 +150,22 @@ namespace SteamReviewToolkit.AddIn
                 {
                     if (!paragraphs.MoveNext())
                     {
-                        var completed = new List<ReviewParagraph>(snapshot);
-                        var analysis = ReviewAnalysis.Create(completed);
-                        view.SetCount(new BbCodeCount(analysis.BbCode));
-                        view.SetSections(analysis.Sections);
                         var hwnd = application.ActiveWindow.Hwnd;
-                        previewSnapshots[hwnd] = completed;
-                        RenderPreview(hwnd, view);
+                        if (!previewSnapshots.TryGetValue(hwnd, out var previous) || !SameReview(previous, snapshot))
+                        {
+                            var completed = new List<ReviewParagraph>(snapshot);
+                            var analysis = ReviewAnalysis.Create(completed);
+                            view.SetCount(new BbCodeCount(analysis.BbCode));
+                            view.SetSections(analysis.Sections);
+                            previewSnapshots[hwnd] = completed;
+                            RenderPreview(hwnd, view);
+                            idleRefreshSeconds = 1;
+                        }
+                        else
+                            idleRefreshSeconds = Math.Min(3, idleRefreshSeconds + 1);
                         ResetSnapshot();
                         // Formatting can change without a Word document or selection event.
-                        nextRefresh = DateTime.UtcNow.AddSeconds(1);
+                        nextRefresh = DateTime.UtcNow.AddSeconds(idleRefreshSeconds);
                         return;
                     }
 
@@ -174,6 +184,41 @@ namespace SteamReviewToolkit.AddIn
                     runs = null;
                 }
             } while (budget.ElapsedMilliseconds < 10);
+        }
+
+        public void ReportCopy(string scope, BbCodeCount count)
+        {
+            var pane = GetActivePane();
+            if (pane?.Visible == true)
+                ((CounterPane)pane.Control).ReportCopy(scope, count);
+        }
+
+        private static bool SameReview(List<ReviewParagraph> first, List<ReviewParagraph> second)
+        {
+            if (first.Count != second.Count)
+                return false;
+
+            for (var index = 0; index < first.Count; index++)
+            {
+                var left = first[index];
+                var right = second[index];
+                if (left.Kind != right.Kind || left.ListLevel != right.ListLevel ||
+                    left.StartsList != right.StartsList || left.SourceStart != right.SourceStart)
+                    return false;
+
+                var oldRuns = (List<TextRun>)left.Runs;
+                var newRuns = (List<TextRun>)right.Runs;
+                if (oldRuns.Count != newRuns.Count)
+                    return false;
+                for (var run = 0; run < oldRuns.Count; run++)
+                {
+                    var oldRun = oldRuns[run];
+                    var newRun = newRuns[run];
+                    if (oldRun.Text != newRun.Text || oldRun.Style != newRun.Style || oldRun.Link != newRun.Link)
+                        return false;
+                }
+            }
+            return true;
         }
 
         private void ResetSnapshot()

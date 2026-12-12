@@ -6,6 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="..\SteamReviewToolkit.Core\SteamReviewToolkit.Core.csproj" />
     <Reference Include="Microsoft.Office.Interop.Word, Version=15.0.0.0, Culture=neutral, PublicKeyToken=71e9bce111e9429c">
+      <HintPath Condition="'$(OfficePiaDirectory)' != ''">$(OfficePiaDirectory)\Microsoft.Office.Interop.Word.dll</HintPath>
       <EmbedInteropTypes>true</EmbedInteropTypes>
       <Private>false</Private>
     </Reference>

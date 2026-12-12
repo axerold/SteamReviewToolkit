@@ -24,32 +24,30 @@ namespace SteamReviewToolkit.Core
                 .Append(CommonCss)
                 .Append("</style></head><body><main class=\"review\">");
 
-            var openListTag = (string)null;
-            var listItemOpen = false;
-            var previousParagraph = false;
+            var lists = new List<(string Tag, int Level)>();
+            void CloseLists(int level)
+            {
+                while (lists.Count > 0 && lists[lists.Count - 1].Level > level)
+                {
+                    var index = lists.Count - 1;
+                    html.Append("</li></").Append(lists[index].Tag).Append('>');
+                    lists.RemoveAt(index);
+                }
+            }
+
             foreach (var paragraph in paragraphs)
             {
                 var kind = paragraph.Kind;
                 var isList = kind == ParagraphKind.Bullet || kind == ParagraphKind.Number;
                 var listTag = kind == ParagraphKind.Bullet ? "ul" : "ol";
-                if (!isList && openListTag != null)
+                var level = isList ? Math.Max(1, paragraph.ListLevel) : 0;
+                CloseLists(level);
+                if (isList && lists.Count > 0)
                 {
-                    html.Append("</li></").Append(openListTag).Append('>');
-                    openListTag = null;
-                    listItemOpen = false;
-                    previousParagraph = false;
+                    var active = lists[lists.Count - 1];
+                    if (active.Level == level && (active.Tag != listTag || paragraph.StartsList))
+                        CloseLists(level - 1);
                 }
-                else if (isList && openListTag != null && (listTag != openListTag || paragraph.StartsList))
-                {
-                    html.Append("</li></").Append(openListTag).Append('>');
-                    openListTag = null;
-                    listItemOpen = false;
-                    previousParagraph = false;
-                }
-
-                if (previousParagraph)
-                    html.Append("\n");
-                previousParagraph = true;
 
                 if (kind == ParagraphKind.Divider)
                 {
@@ -59,17 +57,15 @@ namespace SteamReviewToolkit.Core
 
                 if (isList)
                 {
-                    if (openListTag == null)
+                    if (lists.Count == 0 || lists[lists.Count - 1].Level < level)
                     {
                         html.Append('<').Append(listTag).Append('>');
-                        openListTag = listTag;
+                        lists.Add((listTag, level));
                     }
-                    if (listItemOpen)
+                    else
                         html.Append("</li>");
-                    var indent = Math.Max(0, paragraph.ListLevel - 1) * 18;
-                    html.Append("<li style=\"margin-left:").Append(indent).Append("px\">");
+                    html.Append("<li>");
                     WriteRuns(html, paragraph.Runs);
-                    listItemOpen = true;
                     continue;
                 }
 
@@ -87,8 +83,7 @@ namespace SteamReviewToolkit.Core
                 html.Append("</").Append(block).Append('>');
             }
 
-            if (openListTag != null)
-                html.Append("</li></").Append(openListTag).Append('>');
+            CloseLists(0);
             return html.Append("</main></body></html>").ToString();
         }
 

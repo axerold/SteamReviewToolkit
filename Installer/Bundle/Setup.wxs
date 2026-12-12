@@ -1,0 +1,74 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Bundle Name="Steam Review Toolkit" Manufacturer="Steam Review Toolkit"
+          Version="$(Version)" UpgradeCode="9FB18AF4-5862-4812-8792-DA8063B90C57" Compressed="yes">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl=""
+                                             SuppressOptionsUI="yes" ShowVersion="yes"
+                                             LocalizationFile="Setup.ru-ru.wxl" />
+    </BootstrapperApplication>
+    <bal:Condition Condition="WixBundleInstalled OR (VersionNT64 AND NativeMachine = 34404 AND VersionNT &gt;= v10.0)"
+                   Message="Для Steam Review Toolkit нужна Windows 10 или новее на компьютере x64." />
+    <bal:Condition Condition="WixBundleInstalled OR Word64Found OR Word32Found OR Office64Found OR Office32Found OR ClickToRunWordFound"
+                   Message="Настольный Microsoft Word не найден. Установите Word и запустите мастер снова." />
+
+    <util:RegistrySearch Id="Word64" Variable="Word64Path" Root="HKLM" Result="value" Bitness="always64"
+                         Key="SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\WINWORD.EXE" ExpandEnvironmentVariables="yes" />
+    <util:RegistrySearch Id="Word32" Variable="Word32Path" Root="HKLM" Result="value" Bitness="always32"
+                         Key="SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\WINWORD.EXE" ExpandEnvironmentVariables="yes" />
+    <util:RegistrySearch Id="Office64" Variable="Office64Root" Root="HKLM" Result="value" Bitness="always64"
+                         Key="SOFTWARE\Microsoft\Office\16.0\Word\InstallRoot" Value="Path" />
+    <util:RegistrySearch Id="Office32" Variable="Office32Root" Root="HKLM" Result="value" Bitness="always32"
+                         Key="SOFTWARE\Microsoft\Office\16.0\Word\InstallRoot" Value="Path" />
+    <util:RegistrySearch Id="ClickToRun" Variable="ClickToRunRoot" Root="HKLM" Result="value" Bitness="always64"
+                         Key="SOFTWARE\Microsoft\Office\ClickToRun\Configuration" Value="InstallationPath" />
+    <util:FileSearch Variable="Word64Found" Path="[Word64Path]" Result="exists" After="Word64" Condition="Word64Path" />
+    <util:FileSearch Variable="Word32Found" Path="[Word32Path]" Result="exists" After="Word32" Condition="Word32Path" />
+    <util:FileSearch Variable="Office64Found" Path="[Office64Root]\WINWORD.EXE" Result="exists" After="Office64" Condition="Office64Root" />
+    <util:FileSearch Variable="Office32Found" Path="[Office32Root]\WINWORD.EXE" Result="exists" After="Office32" Condition="Office32Root" />
+    <util:FileSearch Variable="ClickToRunWordFound" Path="[ClickToRunRoot]\root\Office16\WINWORD.EXE"
+                     Result="exists" After="ClickToRun" Condition="ClickToRunRoot" />
+
+    <util:RegistrySearch Variable="NetFrameworkRelease" Root="HKLM" Result="value" Bitness="always32"
+                         Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Value="Release" />
+    <util:RegistrySearch Variable="VstoOffice32" Root="HKLM" Result="value" Bitness="always32"
+                         Key="SOFTWARE\Microsoft\VSTO Runtime Setup\v4" Value="Version" />
+    <util:RegistrySearch Variable="VstoOffice64" Root="HKLM" Result="value" Bitness="always64"
+                         Key="SOFTWARE\Microsoft\VSTO Runtime Setup\v4" Value="Version" />
+    <util:RegistrySearch Variable="VstoRedist32" Root="HKLM" Result="value" Bitness="always32"
+                         Key="SOFTWARE\Microsoft\VSTO Runtime Setup\v4R" Value="Version" />
+    <util:RegistrySearch Variable="VstoRedist64" Root="HKLM" Result="value" Bitness="always64"
+                         Key="SOFTWARE\Microsoft\VSTO Runtime Setup\v4R" Value="Version" />
+    <?define WebView2Client = "SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" ?>
+    <util:RegistrySearch Variable="WebView2Machine" Root="HKLM" Result="value" Bitness="always32"
+                         Key="$(WebView2Client)" Value="pv" />
+    <util:RegistrySearch Variable="WebView2User" Root="HKCU" Result="value"
+                         Key="$(WebView2Client)" Value="pv" />
+
+    <Chain>
+      <ExePackage Id="NetFramework48" DisplayName="Microsoft .NET Framework 4.8"
+                  SourceFile="$(PrerequisitesDir)\NDP48-x86-x64-AllOS-ENU.exe"
+                  DetectCondition="NetFrameworkRelease &gt;= 528040" InstallArguments="/q /norestart /ChainingPackage SteamReviewToolkit"
+                  Cache="remove" PerMachine="yes" Permanent="yes" Vital="yes">
+        <ExitCode Value="3010" Behavior="scheduleReboot" />
+        <ExitCode Value="1641" Behavior="forceReboot" />
+      </ExePackage>
+      <ExePackage Id="VstoRuntime" DisplayName="Microsoft Visual Studio Tools for Office Runtime"
+                  SourceFile="$(PrerequisitesDir)\vstor_redist.exe"
+                  DetectCondition="VstoOffice32 OR VstoOffice64 OR VstoRedist32 OR VstoRedist64"
+                  InstallArguments="/q /norestart" Cache="remove" PerMachine="yes" Permanent="yes" Vital="yes">
+        <ExitCode Value="3010" Behavior="scheduleReboot" />
+        <ExitCode Value="1641" Behavior="forceReboot" />
+      </ExePackage>
+      <ExePackage Id="WebView2Runtime" DisplayName="Microsoft Edge WebView2 Evergreen Runtime"
+                  SourceFile="$(PrerequisitesDir)\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+                  DetectCondition="(WebView2Machine AND WebView2Machine &lt;&gt; &quot;0.0.0.0&quot;) OR (WebView2User AND WebView2User &lt;&gt; &quot;0.0.0.0&quot;)"
+                  InstallArguments="/silent /install" Cache="remove" PerMachine="yes" Permanent="yes" Vital="yes">
+        <ExitCode Value="3010" Behavior="scheduleReboot" />
+        <ExitCode Value="1641" Behavior="forceReboot" />
+      </ExePackage>
+      <MsiPackage Id="AddIn" SourceFile="$(MsiPath)" Vital="yes" />
+    </Chain>
+  </Bundle>
+</Wix>

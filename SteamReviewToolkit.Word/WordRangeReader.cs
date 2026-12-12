@@ -27,7 +27,7 @@ namespace SteamReviewToolkit.Word
             var heading2 = BuiltIn(styles, Interop.WdBuiltinStyle.wdStyleHeading2).NameLocal;
             var heading3 = BuiltIn(styles, Interop.WdBuiltinStyle.wdStyleHeading3).NameLocal;
             var quote = BuiltIn(styles, Interop.WdBuiltinStyle.wdStyleQuote).NameLocal;
-            var spoiler = FindStyle(styles, SpoilerStyle);
+            var hasSpoilers = FindStyle(styles, SpoilerStyle) != null;
             var start = range.Start;
             var end = range.End;
             var appendTrailingBreak = false;
@@ -36,18 +36,19 @@ namespace SteamReviewToolkit.Word
             foreach (Interop.Paragraph paragraph in range.Paragraphs)
             {
                 var paragraphRange = paragraph.Range;
-                if (paragraphRange.Start >= end)
+                var paragraphStart = paragraphRange.Start;
+                var paragraphEnd = paragraphRange.End;
+                if (paragraphStart >= end)
                     break;
 
-                var from = Math.Max(paragraphRange.Start, start);
-                var to = Math.Max(from, Math.Min(paragraphRange.End - 1, end));
+                var from = Math.Max(paragraphStart, start);
+                var to = Math.Max(from, Math.Min(paragraphEnd - 1, end));
                 var name = ((Interop.Style)(object)paragraph.get_Style()).NameLocal;
                 // The empty paragraph after a final divider is where Word leaves the cursor.
-                if (previousWasDivider && paragraphRange.End == end && paragraphRange.Text == "\r" &&
+                if (previousWasDivider && paragraphEnd == end && paragraphRange.Text == "\r" &&
                     name != DividerStyle)
                     break;
 
-                var list = paragraphRange.ListFormat;
                 var level = 1;
                 var startsList = false;
                 ParagraphKind kind;
@@ -60,15 +61,14 @@ namespace SteamReviewToolkit.Word
                         else if (name == heading2) kind = ParagraphKind.Heading2;
                         else if (name == heading3) kind = ParagraphKind.Heading3;
                         else if (name == quote) kind = ParagraphKind.Quote;
-                        else kind = ReadListKind(list, paragraphRange.Start, out level, out startsList);
+                        else kind = ReadListKind(paragraphRange.ListFormat, paragraphStart, out level, out startsList);
                         break;
                 }
 
-                var content = range.Duplicate;
-                content.SetRange(from, to);
-                yield return new ReviewParagraph(ReadRuns(content, spoiler), kind, level, startsList, from);
+                paragraphRange.SetRange(from, to);
+                yield return new ReviewParagraph(ReadRuns(paragraphRange, hasSpoilers), kind, level, startsList, from);
                 previousWasDivider = kind == ParagraphKind.Divider;
-                appendTrailingBreak = end == paragraphRange.End && !previousWasDivider;
+                appendTrailingBreak = end == paragraphEnd && !previousWasDivider;
             }
 
             if (isSelection && appendTrailingBreak)
@@ -98,7 +98,7 @@ namespace SteamReviewToolkit.Word
             return ParagraphKind.Number;
         }
 
-        private static IEnumerable<TextRun> ReadRuns(Interop.Range range, Interop.Style spoilerStyle)
+        private static IEnumerable<TextRun> ReadRuns(Interop.Range range, bool hasSpoilers)
         {
             var start = range.Start;
             var end = range.End;
@@ -153,9 +153,9 @@ namespace SteamReviewToolkit.Word
                 boundaries.Add(to);
             }
 
-            if (spoilerStyle != null)
+            if (hasSpoilers)
             {
-                foreach (var span in FindSpoilers(range, spoilerStyle))
+                foreach (var span in FindSpoilers(range))
                 {
                     spoilers.Add(span);
                     boundaries.Add(span.Start);
@@ -184,16 +184,27 @@ namespace SteamReviewToolkit.Word
             }
         }
 
-        private static IEnumerable<TextRun> ReadFormattedText(Interop.Range sample, int from, int to, string link, bool spoiler)
+        private static IEnumerable<TextRun> ReadFormattedText(Interop.Range sample, int from, int to, string link, bool spoiler,
+            bool useWordBoundaries = true)
         {
             sample.SetRange(from, to);
             if (!ReadUniformStyle(sample.Font, out var style) && to - from > 1)
             {
-                // Most paragraphs need one COM font probe. Split only ranges containing mixed formatting.
+                if (useWordBoundaries)
+                {
+                    foreach (var span in ReadCharacterFormattingRanges(sample))
+                    {
+                        foreach (var run in ReadFormattedText(sample, span.Start, span.End, link, spoiler, false))
+                            yield return run;
+                    }
+                    yield break;
+                }
+
+                // Some fields report mixed fonts even within one Word formatting run.
                 var middle = from + (to - from) / 2;
-                foreach (var run in ReadFormattedText(sample, from, middle, link, spoiler))
+                foreach (var run in ReadFormattedText(sample, from, middle, link, spoiler, false))
                     yield return run;
-                foreach (var run in ReadFormattedText(sample, middle, to, link, spoiler))
+                foreach (var run in ReadFormattedText(sample, middle, to, link, spoiler, false))
                     yield return run;
                 yield break;
             }
@@ -252,18 +263,20 @@ namespace SteamReviewToolkit.Word
             }
         }
 
-        internal static IEnumerable<(int Start, int End)> FindSpoilers(Interop.Range scope, Interop.Style style)
+        internal static IEnumerable<(int Start, int End)> FindSpoilers(Interop.Range scope)
         {
             var sample = scope.Duplicate;
-            var styleName = style.NameLocal;
             foreach (var span in ReadCharacterFormattingRanges(scope))
             {
                 sample.SetRange(span.Start, span.Start + 1);
                 var characterStyle = (Interop.Style)(object)sample.get_Style();
-                if (characterStyle.NameLocal == styleName)
+                if (IsSpoilerStyle(characterStyle.NameLocal))
                     yield return span;
             }
         }
+
+        internal static bool IsSpoilerStyle(string name) =>
+            name == SpoilerStyle || name.StartsWith(WordFormatting.SpoilerVariantPrefix, StringComparison.Ordinal);
 
         internal static IEnumerable<(int Start, int End)> ReadCharacterFormattingRanges(Interop.Range scope)
         {

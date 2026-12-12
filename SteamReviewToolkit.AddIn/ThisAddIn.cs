@@ -67,11 +67,18 @@ namespace SteamReviewToolkit.AddIn
         {
             try
             {
-                var paragraphs = GetExportContent(true).Paragraphs;
+                var (scope, _, paragraphs) = GetExportContent(true);
                 if (paragraphs == null)
                     return;
 
-                var bbCode = BbCodeWriter.WriteDocument(paragraphs);
+                var snapshot = paragraphs.Select(paragraph => new ReviewParagraph(paragraph.Runs.ToArray(),
+                    paragraph.Kind, paragraph.ListLevel, paragraph.StartsList, paragraph.SourceStart)).ToArray();
+                var rawTag = BbCodeWriter.FindLiteralTag(snapshot);
+                if (rawTag.HasValue && MessageBox.Show(new WordWindow((IntPtr)Application.ActiveWindow.Hwnd),
+                    $"В абзаце {rawTag.Value.Paragraph} есть текст {rawTag.Value.Tag}, который Steam может принять за тег. Скопировать BBCode с этим текстом?",
+                    "Проверка BBCode", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    return;
+                var bbCode = BbCodeWriter.WriteDocument(snapshot);
                 if (string.IsNullOrWhiteSpace(bbCode))
                 {
                     ShowMessage("Нет текста для копирования.");
@@ -79,6 +86,7 @@ namespace SteamReviewToolkit.AddIn
                 }
 
                 Clipboard.SetText(bbCode, TextDataFormat.UnicodeText);
+                counter?.ReportCopy(scope, new BbCodeCount(bbCode));
             }
             catch (ExternalException)
             {

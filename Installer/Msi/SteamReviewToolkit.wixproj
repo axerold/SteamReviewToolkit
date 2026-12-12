@@ -1,0 +1,11 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <PropertyGroup>
+    <InstallerPlatform>x86</InstallerPlatform>
+    <!-- This package always installs per user in LocalAppData. -->
+    <SuppressIces>ICE91</SuppressIces>
+    <DefineConstants>Version=$(PackageVersion);AddInDir=$(AddInDir);MsiProductCode=$(MsiProductCode)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="6.0.2" />
+  </ItemGroup>
+</Project>

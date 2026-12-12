@@ -1,0 +1,80 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="Steam Review Toolkit" Manufacturer="Steam Review Toolkit"
+           Version="$(Version)" UpgradeCode="EFCB012A-3CB6-4A72-ADAA-9FF7289DDD4C" ProductCode="$(MsiProductCode)"
+           Scope="perUser" Language="1049" Codepage="1251">
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="Уже установлена более новая версия Steam Review Toolkit." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <util:CloseApplication Id="CheckWord" Target="WINWORD.EXE" PromptToContinue="yes"
+                           Description="Сохраните документы и закройте Microsoft Word, чтобы продолжить."
+                           RebootPrompt="no" Property="WORD_RUNNING" />
+    <CustomAction Id="WordIsRunning" Error="Сохраните документы и закройте Microsoft Word, затем запустите установщик снова." />
+    <InstallExecuteSequence>
+      <Custom Action="override Wix4CloseApplications_X86" Before="AppSearch" />
+      <Custom Action="WordIsRunning" After="Wix4CloseApplications_X86" Condition="WORD_RUNNING" />
+    </InstallExecuteSequence>
+
+    <Feature Id="AddIn" Title="Steam Review Toolkit">
+      <ComponentGroupRef Id="AddInComponents" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="SteamReviewToolkit.AddIn">
+        <Directory Id="Runtimes" Name="runtimes">
+          <Directory Id="X86" Name="win-x86">
+            <Directory Id="X86Native" Name="native" />
+          </Directory>
+          <Directory Id="X64" Name="win-x64">
+            <Directory Id="X64Native" Name="native" />
+          </Directory>
+          <Directory Id="Arm64" Name="win-arm64">
+            <Directory Id="Arm64Native" Name="native" />
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <ComponentGroup Id="AddInComponents">
+      <Component Id="AddInFiles" Directory="INSTALLFOLDER" Guid="AF4BEB79-B636-4116-A307-70027490E0F8">
+        <RegistryKey Root="HKCU" Key="Software\Microsoft\Office\Word\Addins\SteamReviewToolkit.AddIn">
+          <RegistryValue Name="Manifest" Value="file:///[#DeploymentManifest]|vstolocal" Type="string" KeyPath="yes" />
+          <RegistryValue Name="FriendlyName" Value="Steam Review Toolkit" Type="string" />
+          <RegistryValue Name="Description" Value="Подготовка обзоров Steam в Microsoft Word" Type="string" />
+          <RegistryValue Name="LoadBehavior" Value="3" Type="integer" />
+        </RegistryKey>
+        <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+        <File Id="DeploymentManifest" Source="$(AddInDir)\SteamReviewToolkit.AddIn.vsto" />
+        <File Source="$(AddInDir)\SteamReviewToolkit.AddIn.dll.manifest" />
+        <File Source="$(AddInDir)\SteamReviewToolkit.AddIn.dll" />
+        <File Source="$(AddInDir)\SteamReviewToolkit.Core.dll" />
+        <File Source="$(AddInDir)\SteamReviewToolkit.Word.dll" />
+        <File Source="$(AddInDir)\Microsoft.Office.Tools.Common.v4.0.Utilities.dll" />
+        <File Source="$(AddInDir)\Microsoft.Web.WebView2.Core.dll" />
+        <File Source="$(AddInDir)\Microsoft.Web.WebView2.WinForms.dll" />
+        <File Source="$(AddInDir)\Microsoft.Web.WebView2.Wpf.dll" />
+      </Component>
+      <Component Id="WebView2LoaderX86" Directory="X86Native" Guid="1CBAA184-5885-4BEA-B2D6-754CCC33D446">
+        <RegistryValue Root="HKCU" Key="Software\SteamReviewToolkit\Installer" Name="LoaderX86" Value="1" Type="integer" KeyPath="yes" />
+        <RemoveFolder Id="RemoveX86Native" On="uninstall" />
+        <RemoveFolder Id="RemoveX86" Directory="X86" On="uninstall" />
+        <File Source="$(AddInDir)\runtimes\win-x86\native\WebView2Loader.dll" />
+      </Component>
+      <Component Id="WebView2LoaderX64" Directory="X64Native" Guid="3BBEF8F2-E70E-46FF-99A4-5397D462A950">
+        <RegistryValue Root="HKCU" Key="Software\SteamReviewToolkit\Installer" Name="LoaderX64" Value="1" Type="integer" KeyPath="yes" />
+        <RemoveFolder Id="RemoveX64Native" On="uninstall" />
+        <RemoveFolder Id="RemoveX64" Directory="X64" On="uninstall" />
+        <File Source="$(AddInDir)\runtimes\win-x64\native\WebView2Loader.dll" />
+      </Component>
+      <Component Id="WebView2LoaderArm64" Directory="Arm64Native" Guid="15531091-8801-43CC-9947-1DA90789C220">
+        <RegistryValue Root="HKCU" Key="Software\SteamReviewToolkit\Installer" Name="LoaderArm64" Value="1" Type="integer" KeyPath="yes" />
+        <RemoveFolder Id="RemoveArm64Native" On="uninstall" />
+        <RemoveFolder Id="RemoveArm64" Directory="Arm64" On="uninstall" />
+        <RemoveFolder Id="RemoveRuntimes" Directory="Runtimes" On="uninstall" />
+        <File Source="$(AddInDir)\runtimes\win-arm64\native\WebView2Loader.dll" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

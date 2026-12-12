@@ -5,6 +5,32 @@ namespace SteamReviewToolkit.Tests;
 
 public class ReviewFormattingTests
 {
+    [Fact]
+    public void WarnsAboutLiteralTagsSplitAcrossRunsWithoutFlaggingCodeSamples()
+    {
+        var plain = new ReviewParagraph(new[] { new TextRun("Example ["), new TextRun("B]", TextStyle.Bold) });
+        Assert.Equal((2, "[B]"), BbCodeWriter.FindLiteralTag(new[] { Paragraph("Code [b] sample", ParagraphKind.Code), plain }));
+        Assert.Null(BbCodeWriter.FindLiteralTag(new[] { Paragraph("Code [b] sample", ParagraphKind.Code), Paragraph("[Chapter]") }));
+        Assert.Equal((1, "[/code]"), BbCodeWriter.FindLiteralTag(new[] { Paragraph("Code [/code] sample", ParagraphKind.Code) }));
+    }
+
+    [Theory]
+    [InlineData(PreviewStyle.StorePage)]
+    [InlineData(PreviewStyle.FullReview)]
+    public void PreviewNestsMixedListsAndHonorsRestarts(PreviewStyle style)
+    {
+        var paragraphs = new[]
+        {
+            Paragraph("Outer", ParagraphKind.Bullet),
+            new ReviewParagraph(new[] { new TextRun("Inner") }, ParagraphKind.Number, 2),
+            new ReviewParagraph(new[] { new TextRun("Restarted") }, ParagraphKind.Number, 2, true),
+            Paragraph("Next", ParagraphKind.Bullet),
+            Paragraph("After")
+        };
+        var html = HtmlPreviewWriter.WriteDocument(paragraphs, style);
+        Assert.Contains("<ul><li>Outer<ol><li>Inner</li></ol><ol><li>Restarted</li></ol></li><li>Next</li></ul><p>After</p>", html);
+    }
+
     [Theory]
     [InlineData(ParagraphKind.Heading1, "h1")]
     [InlineData(ParagraphKind.Heading2, "h2")]
@@ -103,8 +129,12 @@ public class ReviewFormattingTests
     [InlineData(8001, true, "8 001 / 8 000")]
     public void CountsExportedTagsAndBreaksAtTheLimit(int expected, bool exceedsLimit, string label)
     {
-        var tail = BbCodeWriter.WriteDocument(new[] { Paragraph("x", ParagraphKind.Heading3), Paragraph("y", ParagraphKind.Quote) });
-        var bbCode = new string('a', expected - tail.Length) + tail;
+        var bbCode = BbCodeWriter.WriteDocument(new[]
+        {
+            Paragraph(new string('a', expected - 29)),
+            Paragraph("🎮", ParagraphKind.Heading3),
+            Paragraph("y", ParagraphKind.Quote)
+        });
         var count = new BbCodeCount(bbCode);
         Assert.Equal(expected, count.Length);
         Assert.Equal(exceedsLimit, count.ExceedsLimit);

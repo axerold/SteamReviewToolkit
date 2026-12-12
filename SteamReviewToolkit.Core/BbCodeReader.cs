@@ -31,6 +31,19 @@ namespace SteamReviewToolkit.Core
         private static readonly Regex TagPattern = new Regex(@"\[(/?)([a-zA-Z][a-zA-Z0-9]*|\*)(?:=([^\]\r\n]*))?\]",
             RegexOptions.CultureInvariant);
 
+        internal static string FindLiteralTag(string text, bool code)
+        {
+            foreach (Match match in TagPattern.Matches(text))
+            {
+                var name = match.Groups[2].Value.ToLowerInvariant();
+                if (code ? match.Groups[1].Length > 0 && name == "code" && !match.Groups[3].Success
+                    : IsPaired(name) || name == "hr" || name == "*" || name == "table" ||
+                      name == "tr" || name == "th" || name == "td")
+                    return match.Value;
+            }
+            return null;
+        }
+
         public static BbCodeImport Read(string source)
         {
             if (source == null)

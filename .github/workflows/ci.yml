@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Test installer version (X.Y.Z)
+        type: string
+        default: '0.0.0'
+      offline:
+        description: Build the complete offline EXE
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  test-and-build:
+    name: Test and build installer
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      INSTALLER_VERSION: ${{ inputs.version || '0.0.0' }}
+
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@2016bd2012dba4e32de620c46fe006a3ac9f0602 # v5.0.1
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run tests
+        run: dotnet test SteamReviewToolkit.Tests/SteamReviewToolkit.Tests.csproj -c Release --logger trx --results-directory artifacts/test-results
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: test-results-${{ github.run_attempt }}
+          path: artifacts/test-results/*.trx
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Fetch offline dependencies
+        if: ${{ inputs.offline }}
+        run: ./Installer/Get-InstallerPrerequisites.ps1
+
+      - name: Build test installer
+        env:
+          BUILD_OFFLINE: ${{ inputs.offline && 'true' || 'false' }}
+        run: |
+          $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Steam Review Toolkit CI Test' -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddDays(30)
+          $msiOnly = $env:BUILD_OFFLINE -ne 'true'
+          ./Installer/Build-Installer.ps1 -Version $env:INSTALLER_VERSION -ManifestCertificateThumbprint $certificate.Thumbprint -MsiOnly:$msiOnly
+
+          $output = Join-Path 'artifacts/installer' $env:INSTALLER_VERSION
+          Export-Certificate -Cert $certificate -FilePath (Join-Path $output 'SteamReviewToolkit-CI-Test.cer') | Out-Null
+          if (!(Test-Path -LiteralPath (Join-Path $output 'SteamReviewToolkit.msi'))) {
+            throw 'The MSI is missing.'
+          }
+          if (!$msiOnly -and !(Test-Path -LiteralPath (Join-Path $output "SteamReviewToolkit-Setup-$env:INSTALLER_VERSION.exe"))) {
+            throw 'The offline installer is missing.'
+          }
+
+      - name: Upload test installer
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: test-installer-${{ env.INSTALLER_VERSION }}-${{ github.run_attempt }}
+          path: |
+            artifacts/installer/${{ env.INSTALLER_VERSION }}/*.msi
+            artifacts/installer/${{ env.INSTALLER_VERSION }}/*.exe
+            artifacts/installer/${{ env.INSTALLER_VERSION }}/*.cer
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
