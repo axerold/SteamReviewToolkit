@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup Condition="'$(SignOutput)' == 'true'">
+    <InstallerSignCommand>&quot;$(InstallerSignTool)&quot; sign /sha1 $(InstallerSigningThumbprint) /fd SHA256 /tr &quot;$(InstallerTimestampUrl)&quot; /td SHA256</InstallerSignCommand>
+    <InstallerVerifyCommand>&quot;$(InstallerSignTool)&quot; verify /pa /tw</InstallerVerifyCommand>
+  </PropertyGroup>
+  <Target Name="SignMsi">
+    <Exec Command="$(InstallerSignCommand) &quot;%(SignMsi.FullPath)&quot;" />
+    <Exec Command="$(InstallerVerifyCommand) &quot;%(SignMsi.FullPath)&quot;" />
+  </Target>
+  <Target Name="SignBundleEngine">
+    <Exec Command="$(InstallerSignCommand) &quot;%(SignBundleEngine.FullPath)&quot;" />
+    <Exec Command="$(InstallerVerifyCommand) &quot;%(SignBundleEngine.FullPath)&quot;" />
+  </Target>
+  <Target Name="SignBundle">
+    <Exec Command="$(InstallerSignCommand) &quot;%(SignBundle.FullPath)&quot;" />
+    <Exec Command="$(InstallerVerifyCommand) &quot;%(SignBundle.FullPath)&quot;" />
+  </Target>
+</Project>

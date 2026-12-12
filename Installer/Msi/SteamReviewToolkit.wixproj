@@ -8,4 +8,5 @@
   <ItemGroup>
     <PackageReference Include="WixToolset.Util.wixext" Version="6.0.2" />
   </ItemGroup>
+  <Import Project="../Sign-Installer.targets" Condition="'$(SignOutput)' == 'true'" />
 </Project>

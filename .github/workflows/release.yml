@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test and sign release installer
+    if: ${{ !github.event.deleted }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    environment: release
+    outputs:
+      version: ${{ steps.version.outputs.number }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Read version from tag
+        id: version
+        run: |
+          if ($env:GITHUB_REF_NAME -cnotmatch '^v(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,4})$') {
+            throw 'Tag must have the form vX.Y.Z.'
+          }
+          $number = $env:GITHUB_REF_NAME.Substring(1)
+          $version = [version] $number
+          if ($version.Major -gt 255 -or $version.Minor -gt 255 -or $version.Build -gt 65535) {
+            throw 'MSI version fields must be within 255.255.65535.'
+          }
+          "number=$number" >> $env:GITHUB_OUTPUT
+
+      - name: Check out the tagged source
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@2016bd2012dba4e32de620c46fe006a3ac9f0602 # v5.0.1
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run tests
+        run: dotnet test SteamReviewToolkit.Tests/SteamReviewToolkit.Tests.csproj -c Release
+
+      - name: Import release signing certificate
+        id: certificate
+        env:
+          RELEASE_CERTIFICATE_BASE64: ${{ secrets.RELEASE_CERTIFICATE_BASE64 }}
+          RELEASE_CERTIFICATE_PASSWORD: ${{ secrets.RELEASE_CERTIFICATE_PASSWORD }}
+        run: |
+          if (!$env:RELEASE_CERTIFICATE_BASE64 -or !$env:RELEASE_CERTIFICATE_PASSWORD) {
+            throw 'Set RELEASE_CERTIFICATE_BASE64 and RELEASE_CERTIFICATE_PASSWORD in the release environment.'
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP 'release-signing.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:RELEASE_CERTIFICATE_BASE64))
+            $password = ConvertTo-SecureString $env:RELEASE_CERTIFICATE_PASSWORD -AsPlainText -Force
+            $certificates = @(Import-PfxCertificate -FilePath $pfx -Password $password -CertStoreLocation 'Cert:\CurrentUser\My' |
+              Where-Object HasPrivateKey)
+            if ($certificates.Count -ne 1) {
+              throw 'The PFX must contain exactly one release signing certificate with a private key.'
+            }
+            "thumbprint=$($certificates[0].Thumbprint)" >> $env:GITHUB_OUTPUT
+          }
+          finally {
+            if (Test-Path -LiteralPath $pfx) {
+              Remove-Item -LiteralPath $pfx
+            }
+          }
+
+      - name: Prepare offline installer dependencies
+        run: ./Installer/Initialize-CiVsto.ps1 -Offline
+
+      - name: Build and sign the offline installer
+        env:
+          INSTALLER_VERSION: ${{ steps.version.outputs.number }}
+          SIGNING_THUMBPRINT: ${{ steps.certificate.outputs.thumbprint }}
+        run: |
+          ./Installer/Build-Installer.ps1 -Version $env:INSTALLER_VERSION -ManifestCertificateThumbprint $env:SIGNING_THUMBPRINT -ReleaseTimestampUrl 'https://timestamp.digicert.com'
+          $installer = "artifacts/installer/$env:INSTALLER_VERSION/SteamReviewToolkit-Setup-$env:INSTALLER_VERSION.exe"
+          $signature = Get-AuthenticodeSignature -LiteralPath $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $env:SIGNING_THUMBPRINT -or !$signature.TimeStamperCertificate) {
+            throw "Release installer signature validation failed: $($signature.Status)."
+          }
+
+      - name: Upload verified installer
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: signed-release-installer
+          path: artifacts/installer/${{ steps.version.outputs.number }}/SteamReviewToolkit-Setup-${{ steps.version.outputs.number }}.exe
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified installer
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: signed-release-installer
+
+      - name: Create published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INSTALLER_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          installer="SteamReviewToolkit-Setup-$INSTALLER_VERSION.exe"
+          test -s "$installer"
+          gh release create "$GITHUB_REF_NAME" "$installer" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

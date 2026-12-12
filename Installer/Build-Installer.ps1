@@ -10,6 +10,7 @@ param(
     [string] $ManifestCertificateThumbprint,
 
     [string] $PrerequisitesDirectory,
+    [uri] $ReleaseTimestampUrl,
     [switch] $MsiOnly
 )
 
@@ -40,6 +41,25 @@ if (-not $sdkInstallation -or $sdkInstallation -notmatch '\[(.+)\]$') {
 $sdkPath = Join-Path $Matches[1] "$sdkVersion/Sdks"
 $officePiaDirectory = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Shared/Visual Studio Tools for Office/PIA/Office15'
 
+$packageSigningArguments = @()
+if ($ReleaseTimestampUrl) {
+    if ($ReleaseTimestampUrl.Scheme -ne 'https') {
+        throw 'Release signing needs an HTTPS timestamp URL.'
+    }
+    $sdkBin = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/bin'
+    $signTool = Get-ChildItem -LiteralPath $sdkBin -Directory | Where-Object Name -match '^\d+(\.\d+){3}$' |
+        Sort-Object { [version] $_.Name } -Descending |
+        ForEach-Object { Join-Path $_.FullName 'x64/signtool.exe' } |
+        Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (!$signTool) {
+        throw 'Install the Windows SDK with SignTool.'
+    }
+    $packageSigningArguments = @(
+        '-p:SignOutput=true', "-p:InstallerSignTool=$signTool"
+        "-p:InstallerSigningThumbprint=$ManifestCertificateThumbprint", "-p:InstallerTimestampUrl=$ReleaseTimestampUrl"
+    )
+}
+
 if (-not $MsiOnly) {
     if (-not $PrerequisitesDirectory) {
         $PrerequisitesDirectory = Join-Path $artifacts 'prerequisites'
@@ -67,6 +87,9 @@ $vstoArguments = @(
     "-p:OutDir=$payload/", "-p:ApplicationVersion=$Version.0"
     "-p:ManifestCertificateThumbprint=$ManifestCertificateThumbprint", "-p:OfficePiaDirectory=$officePiaDirectory"
 )
+if ($ReleaseTimestampUrl) {
+    $vstoArguments += "-p:ManifestTimestampUrl=$ReleaseTimestampUrl"
+}
 $previousSdkPath = $env:MSBuildSDKsPath
 try {
     $env:MSBuildSDKsPath = $sdkPath
@@ -89,7 +112,7 @@ $msiArguments = @(
     '--no-incremental', '-c', 'Release', '-o', $output, "-p:PackageVersion=$Version"
     "-p:AddInDir=$payload", "-p:MsiProductCode=$productCode"
 )
-& dotnet build @msiArguments
+& dotnet build @msiArguments @packageSigningArguments
 if ($LASTEXITCODE -ne 0) {
     throw "MSI build failed ($LASTEXITCODE)."
 }
@@ -101,7 +124,7 @@ if (-not $MsiOnly) {
         '--no-incremental', '-c', 'Release', '-o', $output, "-p:PackageVersion=$Version", "-p:MsiPath=$msi"
         "-p:PrerequisitesDir=$PrerequisitesDirectory"
     )
-    & dotnet build @bundleArguments
+    & dotnet build @bundleArguments @packageSigningArguments
     if ($LASTEXITCODE -ne 0) {
         throw "Burn build failed ($LASTEXITCODE)."
     }
