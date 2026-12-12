@@ -15,6 +15,7 @@ namespace SteamReviewToolkit.AddIn
     {
         private LiveCounter counter;
         private CopyShortcutHook copyShortcut;
+        private ReleaseDialog updatesDialog;
 
         private void InternalStartup()
         {
@@ -37,6 +38,7 @@ namespace SteamReviewToolkit.AddIn
 
         private void StopCounter()
         {
+            updatesDialog?.Close();
             copyShortcut?.Dispose();
             counter?.Dispose();
         }
@@ -44,7 +46,40 @@ namespace SteamReviewToolkit.AddIn
         protected override Office.IRibbonExtensibility CreateRibbonExtensibilityObject()
         {
             return new SteamRibbon(CopyBbCode, () => counter?.Show(), ApplyFormat, ChangeReviewArea, ImportReview,
-                ShowSymbols, ShowTypography, ShowWordFilter);
+                ShowSymbols, ShowTypography, ShowWordFilter, ShowUpdates, ShowAbout);
+        }
+
+        private void ShowUpdates()
+        {
+            if (updatesDialog != null)
+            {
+                updatesDialog.Activate();
+                return;
+            }
+
+            var dialog = new ReleaseDialog(checkUpdates: true);
+            updatesDialog = dialog;
+            dialog.FormClosed += (_, __) => updatesDialog = null;
+            dialog.Show(GetDialogOwner());
+        }
+
+        private void ShowAbout()
+        {
+            using (var dialog = new ReleaseDialog(checkUpdates: false))
+                dialog.ShowDialog(GetDialogOwner());
+        }
+
+        private IWin32Window GetDialogOwner()
+        {
+            try
+            {
+                var window = Application.ActiveWindow;
+                return window == null ? null : new WordWindow((IntPtr)window.Hwnd);
+            }
+            catch (COMException)
+            {
+                return null;
+            }
         }
 
         private void ApplyFormat(SteamFormat format)

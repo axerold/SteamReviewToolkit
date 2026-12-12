@@ -11,6 +11,7 @@ param(
 
     [string] $PrerequisitesDirectory,
     [uri] $ReleaseTimestampUrl,
+    [switch] $TestBuild,
     [switch] $MsiOnly
 )
 
@@ -26,6 +27,10 @@ $root = Split-Path $PSScriptRoot
 $artifacts = Join-Path $root 'artifacts/installer'
 $output = Join-Path $artifacts $Version
 $payload = Join-Path $output 'addin'
+$displayVersion = $Version
+if ($TestBuild) {
+    $displayVersion += '-test'
+}
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
 $officeComponents = 'Microsoft.VisualStudio.Component.TeamOffice.BuildTools', 'Microsoft.VisualStudio.Component.TeamOffice'
 $msbuild = & $vswhere -latest -products '*' -requiresAny -requires $officeComponents -find 'MSBuild\Current\Bin\MSBuild.exe' |
@@ -84,7 +89,7 @@ $vstoArguments = @(
     (Join-Path $root 'SteamReviewToolkit.AddIn/SteamReviewToolkit.AddIn.csproj')
     '-restore', '-nologo', '-v:minimal', '-nodeReuse:false'
     '-p:Configuration=Release', '-p:BuildInstallerPayload=true', '-p:UpdateEnabled=false', '-p:MSBuildEnableWorkloadResolver=false'
-    "-p:OutDir=$payload/", "-p:ApplicationVersion=$Version.0"
+    "-p:OutDir=$payload/", "-p:ApplicationVersion=$Version.0", "-p:InstallerDisplayVersion=$displayVersion"
     "-p:ManifestCertificateThumbprint=$ManifestCertificateThumbprint", "-p:OfficePiaDirectory=$officePiaDirectory"
 )
 if ($ReleaseTimestampUrl) {

@@ -25,10 +25,12 @@ namespace SteamReviewToolkit.AddIn
         private readonly Action showSymbols;
         private readonly Action showTypography;
         private readonly Action showWordFilter;
+        private readonly Action showUpdates;
+        private readonly Action showAbout;
 
         internal SteamRibbon(Action copyBbCode, Action showCounter, Action<SteamFormat> applyFormat,
             Action<ReviewAreaCommand> changeArea, Action<bool> importReview, Action showSymbols, Action showTypography,
-            Action showWordFilter)
+            Action showWordFilter, Action showUpdates, Action showAbout)
         {
             this.copyBbCode = copyBbCode;
             this.showCounter = showCounter;
@@ -38,6 +40,8 @@ namespace SteamReviewToolkit.AddIn
             this.showSymbols = showSymbols;
             this.showTypography = showTypography;
             this.showWordFilter = showWordFilter;
+            this.showUpdates = showUpdates;
+            this.showAbout = showAbout;
         }
 
         public string GetCustomUI(string ribbonId)
@@ -81,6 +85,10 @@ namespace SteamReviewToolkit.AddIn
         public void OnShowTypography(Office.IRibbonControl control) => showTypography();
 
         public void OnShowWordFilter(Office.IRibbonControl control) => showWordFilter();
+
+        public void OnShowUpdates(Office.IRibbonControl control) => showUpdates();
+
+        public void OnShowAbout(Office.IRibbonControl control) => showAbout();
 
         public object LoadImage(string imageId)
         {

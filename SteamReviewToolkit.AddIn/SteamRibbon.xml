@@ -32,6 +32,10 @@
           <button id="SteamCopyBbCode" label="Копировать BBCode" keytip="C" onAction="OnCopyBbCode" supertip="Копирует область обзора. Если область не задана, копирует выделение или основной текст документа." size="large" image="copy" />
           <button id="SteamShowCounter" label="Предпросмотр" keytip="P" onAction="OnShowCounter" size="large" image="panel-right" />
         </group>
+        <group id="SteamHelp" label="Надстройка" autoScale="true">
+          <button id="SteamUpdates" label="Проверить обновления" keytip="U" onAction="OnShowUpdates" />
+          <button id="SteamAbout" label="О надстройке" keytip="I" onAction="OnShowAbout" />
+        </group>
       </tab>
     </tabs>
   </ribbon>

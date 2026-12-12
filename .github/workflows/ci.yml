@@ -70,7 +70,7 @@ jobs:
         run: |
           $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Steam Review Toolkit CI Test' -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddDays(30)
           $msiOnly = $env:BUILD_OFFLINE -ne 'true'
-          ./Installer/Build-Installer.ps1 -Version $env:INSTALLER_VERSION -ManifestCertificateThumbprint $certificate.Thumbprint -MsiOnly:$msiOnly
+          ./Installer/Build-Installer.ps1 -Version $env:INSTALLER_VERSION -ManifestCertificateThumbprint $certificate.Thumbprint -TestBuild -MsiOnly:$msiOnly
 
           $output = Join-Path 'artifacts/installer' $env:INSTALLER_VERSION
           Export-Certificate -Cert $certificate -FilePath (Join-Path $output 'SteamReviewToolkit-CI-Test.cer') | Out-Null
