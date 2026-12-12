@@ -1,7 +1,8 @@
 #Requires -Version 7.0
 [CmdletBinding()]
 param(
-    [string] $Directory = (Join-Path (Split-Path $PSScriptRoot) 'artifacts/installer/prerequisites')
+    [string] $Directory = (Join-Path (Split-Path $PSScriptRoot) 'artifacts/installer/prerequisites'),
+    [switch] $VstoOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,6 +23,9 @@ $packages = @(
         Sha256 = 'E5B687C6AC28691E4D367F2F697E702F387CAC7D41C3EACB28A81AF1661AD81B'
     }
 )
+if ($VstoOnly) {
+    $packages = $packages | Where-Object File -eq 'vstor_redist.exe'
+}
 
 $null = New-Item -Path $Directory -ItemType Directory -Force
 foreach ($package in $packages) {

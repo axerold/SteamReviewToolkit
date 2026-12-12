@@ -28,7 +28,7 @@
 
 ## GitHub Actions
 
-[Workflow CI](../.github/workflows/ci.yml) запускает тесты и собирает MSI на Windows при push в `main` и в pull request к `main`. Проверка называется **Test and build installer**. В неё входит сборка VSTO и MSI. Проверка загрузки вкладки и предпросмотра выполняется отдельно в настольном Word.
+[Workflow CI](../.github/workflows/ci.yml) запускает тесты и собирает MSI на Windows при push в `main` и в pull request к `main`. Проверка называется **Test and build installer**. Перед сборкой workflow проверяет наличие VSTO Hosting в .NET Framework GAC и при необходимости ставит VSTO Runtime на раннер. Проверка загрузки вкладки и предпросмотра выполняется отдельно в настольном Word.
 
 Через **Actions → CI → Run workflow** можно указать тестовую версию `X.Y.Z` и собрать полный EXE, оставив включённой опцию **Build the complete offline EXE**. Для этой сборки [скрипт подготовки зависимостей](Get-InstallerPrerequisites.ps1) скачивает пакеты Microsoft и проверяет их закреплённые SHA-256. Тот же скрипт можно запустить локально из корня репозитория.
 
